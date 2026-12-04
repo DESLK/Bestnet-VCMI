@@ -11,6 +11,7 @@
 #include "StdInc.h"
 #include "ScreenHandler.h"
 #include "GpuResources.h"
+#include <cmath>
 
 #include "SDL_Extensions.h"
 
@@ -463,6 +464,11 @@ void ScreenHandler::initializeWindow()
 	// create first available renderer if no preferred one is set
 	std::string preferredDriver = getPreferredRenderingDriver();
 	GpuResources::get().setRenderer(SDL_CreateRenderer(mainWindow, preferredDriver.empty() ? nullptr : preferredDriver.c_str()));
+	if(!GpuResources::get().renderer() && !preferredDriver.empty())
+	{
+		logGlobal->warn("Preferred renderer %s failed: %s; retrying automatic renderer", preferredDriver, SDL_GetError());
+		GpuResources::get().setRenderer(SDL_CreateRenderer(mainWindow, nullptr));
+	}
 
 	if(GpuResources::get().renderer() == nullptr)
 	{
@@ -505,7 +511,7 @@ EUpscalingFilter ScreenHandler::loadUpscalingFilter() const
 	Point logicalResolution = getPreferredLogicalResolution();
 
 	float scaleX = static_cast<float>(outputResolution.x) / logicalResolution.x;
-	float scaleY = static_cast<float>(outputResolution.x) / logicalResolution.x;
+	float scaleY = static_cast<float>(outputResolution.y) / logicalResolution.y;
 	float scaling = std::min(scaleX, scaleY);
 	int systemMemoryMb = SDL_GetSystemRAM();
 
@@ -779,6 +785,7 @@ std::string ScreenHandler::getPreferredRenderingDriver() const
 
 void ScreenHandler::destroyScreenBuffers()
 {
+	bestnetHermite.reset();
 	if(nullptr != screen)
 	{
 		SDL_DestroySurface(screen);
@@ -1076,9 +1083,40 @@ void ScreenHandler::presentScreenTexture()
 		GpuResources::get().processPendingTextureDestruction();
 	}
 
-	composeFrame();
+	if(!presentHermite())
+		composeFrame();
 	ENGINE->cursor().render();
 	SDL_RenderPresent(renderer);
+}
+
+bool ScreenHandler::presentHermite()
+{
+	if(!isGpuRenderingEnabled() || !settings["video"]["bestnetHermite"].Bool() || !screen)
+		return false;
+	SDL_Renderer * renderer = GpuResources::get().renderer();
+	int logicalW = 0, logicalH = 0;
+	SDL_RendererLogicalPresentation mode;
+	SDL_FRect bounds{};
+	if(!SDL_GetRenderLogicalPresentation(renderer, &logicalW, &logicalH, &mode) ||
+	   !SDL_GetRenderLogicalPresentationRect(renderer, &bounds))
+		return false;
+	const int left = static_cast<int>(std::lround(bounds.x));
+	const int top = static_cast<int>(std::lround(bounds.y));
+	const int width = static_cast<int>(std::lround(bounds.x + bounds.w)) - left;
+	const int height = static_cast<int>(std::lround(bounds.y + bounds.h)) - top;
+	if(!bestnetHermite.prepare(renderer, screen->w, screen->h, width, height))
+		return false;
+	if(!SDL_SetRenderTarget(renderer, bestnetHermite.sourceFrame()))
+		return false;
+	bool ok = SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+	if(ok)
+	{
+		composeFrame();
+		ok = bestnetHermite.draw(renderer, left, top);
+	}
+	const bool targetRestored = SDL_SetRenderTarget(renderer, nullptr);
+	const bool restored = SDL_SetRenderLogicalPresentation(renderer, logicalW, logicalH, mode);
+	return ok && targetRestored && restored;
 }
 
 void ScreenHandler::composeFrame() const

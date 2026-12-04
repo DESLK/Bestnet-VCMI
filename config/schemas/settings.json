@@ -206,6 +206,7 @@
 				"upscalingFilterSharpness",
 				"fontUpscalingFilter",
 				"downscalingFilter",
+				"bestnetHermite",
 				"allowPortrait",
 				"asyncUpscaling",
 				"useHdTextures",
@@ -306,6 +307,11 @@
 					"type" : "number",
 					"default" : 0.2,
 					"description" : "Sharpen strength for upscaling filters that support it (currently AMD FSR RCAS, used by the *rcas filters); 0 is strongest, higher values are weaker"
+				},
+				"bestnetHermite" : {
+					"type" : "boolean",
+					"default" : false,
+					"description" : "Experimental Bestnet final-frame Hermite upscale (SDL3 GPU only)"
 				},
 				"downscalingFilter" : {
 					"type" : "string",

@@ -13,6 +13,7 @@
 #include "lib/CConfigHandler.h"
 #include "lib/Point.h"
 #include "IScreenHandler.h"
+#include "BestnetHermite.h"
 
 struct SDL_Texture;
 struct SDL_Window;
@@ -39,6 +40,8 @@ class ScreenHandler final : public IScreenHandler
 {
 	SDL_Window * mainWindow = nullptr;
 	SDL_Texture * screenTexture = nullptr;
+	BestnetHermite::Pass bestnetHermite;
+	bool presentHermite();
 
 	/// Render target every window draws into while the GPU path is active. Replaces
 	/// uploading `screen` each frame; `screen` stays allocated for screenshots and sizing.
