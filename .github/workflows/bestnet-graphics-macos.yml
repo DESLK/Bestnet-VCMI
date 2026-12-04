@@ -1,0 +1,59 @@
+name: Bestnet Graphics macOS ARM validation
+on:
+  push:
+    branches:
+      - bestnet/graphics-0.3
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bestnet-graphics-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac-arm:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      PRESET: macos-arm-conan-ninja-release
+      BUILD_DIR: ${{ github.workspace }}/out/build/macos-arm-conan-ninja-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Verify native ARM runner
+        run: test "$(uname -m)" = arm64
+      - name: Verify color and Hermite math
+        run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -pedantic test/bestnet/GraphicsMath.cpp -o "$RUNNER_TEMP/graphics-math"
+          "$RUNNER_TEMP/graphics-math"
+      - name: Prepare macOS toolchain
+        run: source CI/before_install/macos.sh
+      - name: Install upstream pinned dependencies
+        run: |
+          pipx install conan
+          source CI/install_conan_dependencies.sh dependencies-mac-arm
+          conan profile detect
+          conan install . --output-folder=conan-generated --build=never \
+            --profile=dependencies/conan_profiles/macos-arm \
+            --profile=dependencies/conan_profiles/base/apple-system \
+            --conf="tools.cmake.cmaketoolchain:generator=Ninja"
+      - name: Set experimental package metadata
+        run: |
+          source CI/get_package_name.sh
+          for var in VCMI_PACKAGE_FILE_NAME VCMI_PACKAGE_BUILD VCMI_PACKAGE_NAME_SUFFIX VCMI_PACKAGE_GOLDMASTER VCMI_PACKAGE_UPDATE_CHANNEL; do
+            printf '%s=%s\n' "$var" "${!var}" >> "$GITHUB_ENV"
+          done
+      - name: Configure SDL3
+        run: cmake --preset "$PRESET" -DENABLE_SDL3=ON
+      - name: Build
+        run: cmake --build --preset "$PRESET"
+      - name: Package test DMG
+        run: |
+          cd "$BUILD_DIR"
+          cpack -C Release
+      - name: Upload experimental DMG
+        uses: actions/upload-artifact@v7
+        with:
+          name: Bestnet-VCMI-graphics-0.3-arm64-test
+          path: ${{ env.BUILD_DIR }}/*.dmg
+          if-no-files-found: error
