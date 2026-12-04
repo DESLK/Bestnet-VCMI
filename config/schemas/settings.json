@@ -207,6 +207,7 @@
 				"fontUpscalingFilter",
 				"downscalingFilter",
 				"bestnetHermite",
+				"bestnetColorProfile",
 				"allowPortrait",
 				"asyncUpscaling",
 				"useHdTextures",
@@ -307,6 +308,12 @@
 					"type" : "number",
 					"default" : 0.2,
 					"description" : "Sharpen strength for upscaling filters that support it (currently AMD FSR RCAS, used by the *rcas filters); 0 is strongest, higher values are weaker"
+				},
+				"bestnetColorProfile" : {
+					"type" : "string",
+					"enum" : [ "classic", "vivid" ],
+					"default" : "classic",
+					"description" : "Experimental SDL3 GPU asset color grading; classic preserves source colors"
 				},
 				"bestnetHermite" : {
 					"type" : "boolean",

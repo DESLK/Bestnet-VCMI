@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "../../clientsdl3/render/BestnetColorMath.h"
+#include "../../clientsdl3/render/BestnetHermiteMath.h"
+#include <cassert>
+#include <iostream>
+int main()
+{
+    using BestnetColor::vivid;
+    const auto black=vivid(0,0,0), white=vivid(255,255,255);
+    assert((black==std::array<uint8_t,3>{0,0,0}));
+    assert((white==std::array<uint8_t,3>{255,255,255}));
+    for(int n=0;n<256;++n)
+    {
+        auto v=vivid(n,n,n);
+        assert(v[0]==v[1] && v[1]==v[2]);
+        assert(v[0]>=n);
+    }
+    const auto grass=vivid(42,66,26);
+    assert(grass[1]-grass[2]>40);
+    assert(grass[1]>grass[0] && grass[0]>grass[2]);
+    for(int r=0;r<=255;r+=5) for(int g=0;g<=255;g+=5) for(int b=0;b<=255;b+=5)
+    {
+        auto a=vivid(r,g,b);
+        if(r>=g) assert(a[0]>=a[1]);
+        if(g>=b) assert(a[1]>=a[2]);
+        if(b>=r) assert(a[2]>=a[0]);
+    }
+    for(int x=0;x<128;++x)
+    {
+        float v=BestnetHermite::sampleUV(x,64,128);
+        assert(v>=0 && v<=1);
+        if(x) assert(v>=BestnetHermite::sampleUV(x-1,64,128));
+    }
+    std::cout << "Bestnet color and Hermite mathematical checks passed\n";
+}

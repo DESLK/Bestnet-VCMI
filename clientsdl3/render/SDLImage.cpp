@@ -10,6 +10,7 @@
 #include "StdInc.h"
 #include "SDLImage.h"
 #include "GpuResources.h"
+#include "BestnetColorSurface.h"
 #include "RenderHandler.h"
 
 #include "SDLImageLoader.h"
@@ -185,7 +186,8 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 	// version does, since every actual color change goes through SDL_SetPaletteColors()
 	const uint32_t effectivePaletteVersion = effectivePalette ? effectivePalette->version : 0;
 
-	if(texture && textureGeneration == GpuResources::get().generation() && texturePalette == effectivePalette && texturePaletteVersion == effectivePaletteVersion)
+	const bool vividRequested = !premultipliedAlpha && settings["video"]["bestnetColorProfile"].String() == "vivid";
+	if(texture && textureGeneration == GpuResources::get().generation() && texturePalette == effectivePalette && texturePaletteVersion == effectivePaletteVersion && textureVividRequested == vividRequested)
 		return texture;
 
 	dropTexture();
@@ -193,7 +195,15 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 	if(effectivePalette)
 		SDL_SetSurfacePalette(surf, palette);
 
-	texture = SDL_CreateTextureFromSurface(renderer, surf);
+	SDL_Surface * graded = vividRequested ? BestnetColor::gradedCopy(surf) : nullptr;
+	texture = SDL_CreateTextureFromSurface(renderer, graded ? graded : surf);
+	if(graded)
+	{
+		SDL_DestroySurface(graded);
+		if(!texture)
+			texture = SDL_CreateTextureFromSurface(renderer, surf);
+	}
+	textureVividRequested = vividRequested;
 
 	if(CSDL_Ext::getPalette(surf))
 		SDL_SetSurfacePalette(surf, originalPalette);

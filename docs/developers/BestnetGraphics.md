@@ -12,9 +12,13 @@ Compare with metal or automatic (empty driver). Restart after changes. Hermite i
 
 ## Visual Match acceptance targets
 - Match the reference's richer grass, red and gold UI and dark background without crushing shadows or clipping highlights.
-- Implement optional saturation, gamma and contrast via a backend-compatible GPU postprocess; do not read back the frame each refresh. Not implemented in this commit.
+- Optional vivid asset grading is implemented at GPU texture creation, with a gamut-limited 1.35 saturation factor and a slight midtone lift. This is not a full-frame shader: software draws, premultiplied-alpha assets, and other upload paths remain unchanged. A final GPU postprocess and independent controls are still outstanding.
 - Verify identical scene, map, hero, output and logical resolution for A/B. The supplied reference and baseline differ in layout and hero, so they cannot establish an exact color transform.
 - Test both Metal and OpenGL, resize, cursor, adventure map, town, battle, screenshots, frametime, memory, and 60/120 FPS targets. Actual performance unknown.
 - Full SDL3 compilation and Mac visual verification outstanding. Built-in screenshots still use upstream capture, not the Hermite output.
 
 Follow docs/developers/Building_macOS.md and docs/developers/Conan.md, macos-arm profile and -DENABLE_SDL3=ON. No game assets included.
+
+## Experimental color comparison
+
+Set video.bestnetColorProfile to "vivid" or "classic" (default). Restart for consistent A/B comparison because already composited layers may retain older colors. The original asset and palette are not changed; texture cache identity includes the requested profile. The input references are 2048x1152 sRGB PNGs, with approximate HSV saturation 84% versus 62% in a grass-area sample. Different hero, map objects, scaling, and layout prevent exact pixel matching. Vivid is a starting point, not measured visual equivalence.
