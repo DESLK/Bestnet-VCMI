@@ -62,7 +62,7 @@ jobs:
           if [[ "${{ steps.conan-cache.outputs.cache-hit }}" != "true" ]]; then
             source CI/install_conan_dependencies.sh dependencies-mac-arm
           fi
-          conan profile detect
+          conan profile detect --force
           conan install . --output-folder=conan-generated --build=never \
             --profile=dependencies/conan_profiles/macos-arm \
             --profile=dependencies/conan_profiles/base/apple-system \
