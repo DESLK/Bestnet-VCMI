@@ -23,6 +23,22 @@
 #include <QDesktopServices>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QPushButton>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QSpinBox>
+#include <QSlider>
+#include <QTabWidget>
+#include <QLabel>
+#include <QGridLayout>
+#include <QMessageBox>
+#include <array>
+#include <algorithm>
 
 #include "../../lib/CConfigHandler.h"
 
@@ -571,11 +587,110 @@ void CSettingsView::fillValidResolutionsForScreen(int screenIndex)
 }
 #endif
 
+
+#ifdef VCMI_SDL3
+static void showVerokGraphics(QWidget * parent)
+{
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QObject::tr("Graphics by Verok"));
+    dialog.resize(540,480);
+    auto * layout = new QVBoxLayout(&dialog);
+    auto * description = new QLabel(QObject::tr("Experimental SDL3 graphics • Changes apply after restarting the game."), &dialog);
+    description->setWordWrap(true);
+    layout->addWidget(description);
+    auto * form = new QFormLayout;
+    auto * profile = new QComboBox(&dialog);
+    profile->addItem(QObject::tr("Classic — original colors"),"classic");
+    profile->addItem(QObject::tr("Vivid — Bestnet"),"vivid");
+    profile->addItem(QObject::tr("Verok — custom levels"),"verok");
+    profile->setCurrentIndex(std::max(0,profile->findData(QString::fromStdString(settings["video"]["bestnetColorProfile"].String()))));
+    form->addRow(QObject::tr("Color profile"),profile);
+    auto * hermite = new QCheckBox(QObject::tr("Verok Hermite interpolation"), &dialog);
+    hermite->setChecked(settings["video"]["bestnetHermite"].Bool());
+    form->addRow(QObject::tr("Scaling"),hermite);
+    layout->addLayout(form);
+
+    static constexpr const char * keys[] = {"saturation", "hue", "inputBlack", "inputWhite", "gamma", "outputBlack", "outputWhite", "redInputBlack", "redInputWhite", "redGamma", "redOutputBlack", "redOutputWhite", "greenInputBlack", "greenInputWhite", "greenGamma", "greenOutputBlack", "greenOutputWhite", "blueInputBlack", "blueInputWhite", "blueGamma", "blueOutputBlack", "blueOutputWhite"};
+    static constexpr int defaults[] = {58, 50, 0, 100, 50, 0, 100, 0, 100, 50, 0, 100, 0, 100, 50, 0, 100, 0, 100, 50, 0, 100};
+    const QStringList labels = {QObject::tr("Saturation"), QObject::tr("Hue"), QObject::tr("Input black"), QObject::tr("Input white"), QObject::tr("Gamma"), QObject::tr("Output black"), QObject::tr("Output white"), QObject::tr("Input black"), QObject::tr("Input white"), QObject::tr("Gamma"), QObject::tr("Output black"), QObject::tr("Output white"), QObject::tr("Input black"), QObject::tr("Input white"), QObject::tr("Gamma"), QObject::tr("Output black"), QObject::tr("Output white"), QObject::tr("Input black"), QObject::tr("Input white"), QObject::tr("Gamma"), QObject::tr("Output black"), QObject::tr("Output white")};
+    std::array<QSpinBox *,22> values{};
+    auto * tabs = new QTabWidget(&dialog);
+    const QStringList tabNames = {QObject::tr("Master"),QObject::tr("Red"),QObject::tr("Green"),QObject::tr("Blue")};
+    const auto & stored = settings["video"]["bestnetVerok"];
+    for(int tab=0;tab<4;++tab)
+    {
+        auto * page = new QWidget(tabs);
+        auto * rows = new QFormLayout(page);
+        const int start = tab==0 ? 0 : 7+(tab-1)*5;
+        const int end = tab==0 ? 7 : start+5;
+        for(int i=start;i<end;++i)
+        {
+            auto * field = new QWidget(page);
+            auto * line = new QHBoxLayout(field);
+            line->setContentsMargins(0,0,0,0);
+            auto * slider = new QSlider(Qt::Horizontal,field);
+            auto * spin = new QSpinBox(field);
+            slider->setRange(0,100);
+            spin->setRange(0,100);
+            spin->setSuffix("%");
+            const int value=std::clamp(static_cast<int>(stored[keys[i]].Integer()),0,100);
+            spin->setValue(value);
+            slider->setValue(value);
+            QObject::connect(slider,&QSlider::valueChanged,spin,&QSpinBox::setValue);
+            QObject::connect(spin,qOverload<int>(&QSpinBox::valueChanged),slider,&QSlider::setValue);
+            line->addWidget(slider,1);
+            line->addWidget(spin);
+            rows->addRow(labels[i],field);
+            values[i]=spin;
+        }
+        tabs->addTab(page,tabNames[tab]);
+    }
+    tabs->setEnabled(profile->currentData().toString()=="verok");
+    QObject::connect(profile,qOverload<int>(&QComboBox::currentIndexChanged),tabs,[=](int){tabs->setEnabled(profile->currentData().toString()=="verok");});
+    layout->addWidget(tabs,1);
+    auto * buttons = new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);
+    auto * reset = buttons->addButton(QObject::tr("Neutral colors"),QDialogButtonBox::ResetRole);
+    auto * recommended = buttons->addButton(QObject::tr("Verok preset"),QDialogButtonBox::ResetRole);
+    QObject::connect(reset,&QPushButton::clicked,&dialog,[=](){
+        for(std::size_t i=0;i<values.size();++i) values[i]->setValue(i==0 ? 50 : defaults[i]);
+    });
+    QObject::connect(recommended,&QPushButton::clicked,&dialog,[=](){
+        profile->setCurrentIndex(2);
+        hermite->setChecked(true);
+        for(std::size_t i=0;i<values.size();++i) values[i]->setValue(defaults[i]);
+    });
+    QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
+    QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,[&](){
+        if(profile->currentData().toString()=="verok")
+            for(int offset : {2,7,12,17})
+                if(values[offset]->value()>=values[offset+1]->value())
+                {
+                    QMessageBox::warning(&dialog,QObject::tr("Invalid levels"),QObject::tr("Input black must be below input white in every channel."));
+                    return;
+                }
+        dialog.accept();
+    });
+    layout->addWidget(buttons);
+    if(dialog.exec()!=QDialog::Accepted) return;
+    Settings node=settings.write["video"];
+    node["bestnetColorProfile"].String()=profile->currentData().toString().toStdString();
+    node["bestnetHermite"].Bool()=hermite->isChecked();
+    for(std::size_t i=0;i<values.size();++i)
+        node["bestnetVerok"][keys[i]].Integer()=values[i]->value();
+    if(hermite->isChecked()) node["upscalingFilter"].String()="none";
+}
+#endif
+
 CSettingsView::CSettingsView(QWidget * parent)
 	: QWidget(parent), ui(new Ui::CSettingsView)
 {
 	ui->setupUi(this);
 	Helper::enableScrollBySwiping(ui->settingsScrollArea);
+#ifdef VCMI_SDL3
+	auto * verokButton = new QPushButton(tr("Graphics by Verok…"), this);
+	ui->gridLayout->addWidget(verokButton, ui->gridLayout->rowCount(), 0, 1, 6);
+	connect(verokButton, &QPushButton::clicked, this, [this](){ showVerokGraphics(this); loadSettings(); });
+#endif
 
 	loadSettings();
 }
