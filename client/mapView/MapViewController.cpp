@@ -289,7 +289,7 @@ void MapViewController::afterRender()
 
 bool MapViewController::isEventInstant(const CGObjectInstance * obj, const PlayerColor & initiator)
 {
-	if(settings["gameTweaks"]["skipAdventureMapAnimations"].Bool())
+	if(settings["video"]["bestnetSkipTransitions"].Bool() || settings["gameTweaks"]["skipAdventureMapAnimations"].Bool())
 		return true;
 
 	if (!isEventVisible(obj, initiator))
@@ -518,7 +518,8 @@ void MapViewController::onBeforeHeroTeleported(const CGHeroInstance * obj, const
 	if(isEventVisible(obj, from, dest))
 	{
 		setViewCenter(obj->getSightCenter());
-		createTransitionSnapshot();
+		if(!settings["video"]["bestnetSkipTransitions"].Bool())
+			createTransitionSnapshot();
 	}
 }
 
@@ -560,12 +561,15 @@ void MapViewController::onAfterHeroTeleported(const CGHeroInstance * obj, const 
 
 	if(isEventVisible(obj, from, dest))
 	{
-		animationWait.setBusy();
-		logGlobal->debug("Starting teleport animation");
-		teleportContext = std::make_shared<MapRendererAdventureTransitionContext>(*state);
-		teleportContext->animationTime = adventureContext->animationTime;
-		adventureContext = teleportContext;
-		context = teleportContext;
+		if(!settings["video"]["bestnetSkipTransitions"].Bool())
+		{
+			animationWait.setBusy();
+			logGlobal->debug("Starting teleport animation");
+			teleportContext = std::make_shared<MapRendererAdventureTransitionContext>(*state);
+			teleportContext->animationTime = adventureContext->animationTime;
+			adventureContext = teleportContext;
+			context = teleportContext;
+		}
 		setViewCenter(movingObject->getSightCenter());
 	}
 }

@@ -102,3 +102,7 @@ New opt-in HOTA Match preset: saturation 59, master gamma 51, input 1–98, red 
 ## BUILD 21 — bounded compressed music cache and netpack timing
 
 Cache compressed music bytes in a per-handler 32 MiB LRU, individual files <=4 MiB. Active SDL streams own independent shared byte buffers and seek cursors, so eviction cannot invalidate active playback. Larger tracks stream from original source; decoding remains SDL mixer streaming, not cached PCM. First load is still synchronous and may cost more. Add slow netpack, DEF and animation frame scopes (>=15 ms); netpack timings include intentional animation/dialog waits and do not equal mutex hold duration. No change to lock ownership or shader/presets, no animation speed changes, no texture cache restructuring. Runtime tests required.
+
+## BUILD 22 — reversible map transition isolation
+
+Opt-in Diagnostic: skip map fades and teleport transitions in Graphics by Verok, default off. Reuse existing instant-event path for fades, bypass teleport snapshot and transition setup but preserve object updates and camera positioning. Do not remove waitForOngoingAnimations, change hero movement speed, water/tree animation, graphics presets or game-state locking. Restart for controlled A/B. 500 ms fade duration in upstream is intentional, not evidence of a freeze. This test isolates visual transitions, not every possible source of a stall.

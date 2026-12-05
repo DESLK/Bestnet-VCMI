@@ -207,6 +207,7 @@
 				"fontUpscalingFilter",
 				"downscalingFilter",
 				"bestnetHermite",
+				"bestnetSkipTransitions",
 				"bestnetColorProfile",
 				"bestnetVerok",
 				"allowPortrait",
@@ -346,6 +347,7 @@
 					"default" : "classic",
 					"description" : "Experimental SDL3 GPU asset color grading; classic preserves source colors"
 				},
+				"bestnetSkipTransitions" : { "type" : "boolean", "default" : false },
 				"bestnetHermite" : {
 					"type" : "boolean",
 					"default" : false,

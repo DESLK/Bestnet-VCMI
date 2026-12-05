@@ -674,6 +674,10 @@ static void showVerokGraphics(QWidget * parent)
     lowLatency->setChecked(!settings["video"]["vsync"].Bool());
     lowLatency->setToolTip(QObject::tr("Experimental A/B test for presentation stalls. May cause tearing. The existing FPS limit remains unchanged."));
     layout->addWidget(lowLatency);
+    auto * skipTransitions = new QCheckBox(QObject::tr("Diagnostic: skip map fades and teleport transitions"), &dialog);
+    skipTransitions->setChecked(settings["video"]["bestnetSkipTransitions"].Bool());
+    skipTransitions->setToolTip(QObject::tr("Temporary isolation test. Object fades and teleport transitions are skipped; hero movement, terrain animations and game-state synchronization are preserved. Restart the game after changing."));
+    layout->addWidget(skipTransitions);
     auto * buttons = new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);
     auto * reset = buttons->addButton(QObject::tr("Neutral colors"),QDialogButtonBox::ResetRole);
     auto * recommended = buttons->addButton(QObject::tr("Verok preset"),QDialogButtonBox::ResetRole);
@@ -756,6 +760,7 @@ static void showVerokGraphics(QWidget * parent)
     node["bestnetColorProfile"].String()=profile->currentData().toString().toStdString();
     node["bestnetHermite"].Bool()=hermite->isChecked();
     node["vsync"].Bool()=!lowLatency->isChecked();
+    node["bestnetSkipTransitions"].Bool()=skipTransitions->isChecked();
     for(std::size_t i=0;i<values.size();++i)
         node["bestnetVerok"][keys[i]].Integer()=values[i]->value();
     if(hermite->isChecked()) node["upscalingFilter"].String()="none";
