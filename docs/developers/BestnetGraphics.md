@@ -106,3 +106,7 @@ Cache compressed music bytes in a per-handler 32 MiB LRU, individual files <=4 M
 ## BUILD 22 — reversible map transition isolation
 
 Opt-in Diagnostic: skip map fades and teleport transitions in Graphics by Verok, default off. Reuse existing instant-event path for fades, bypass teleport snapshot and transition setup but preserve object updates and camera positioning. Do not remove waitForOngoingAnimations, change hero movement speed, water/tree animation, graphics presets or game-state locking. Restart for controlled A/B. 500 ms fade duration in upstream is intentional, not evidence of a freeze. This test isolates visual transitions, not every possible source of a stall.
+
+## BUILD 23 — main-loop scheduling and task publication
+
+Reduce maximum intentional adventure frame suppression from 100 ms to 16 ms. This keeps more regular GUI updates between hero steps, but may increase rendering load and contention. Fix SDL3 task publication ordering (enqueue before SDL_PushEvent), initialize event and log failed wake; queue-full/filtered-event recovery is not redesigned. Measure present-to-present CPU interval including prior logging, sleep and pre-frame event polling, and slow SDL user-event lock/task times. BESTNET GAP and BESTNET EVENT complement existing PERF. Restore original fades by unchecking BUILD 22 diagnostic switch; default remains off, existing saved setting is not overwritten. No changes to color, audio cache, animation duration or lock ownership. No claim of solving full stall without runtime test.

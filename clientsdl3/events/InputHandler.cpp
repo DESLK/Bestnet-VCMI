@@ -352,8 +352,14 @@ void InputHandler::preprocessEvent(const SDL_Event & ev)
 	}
 	else if(ev.type == SDL_EVENT_USER)
 	{
+		const auto begin=BestnetProfiler::Clock::now();
 		std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+		const auto acquired=BestnetProfiler::Clock::now();
 		handleUserEvent(ev.user);
+		const auto done=BestnetProfiler::Clock::now();
+		const double wait=BestnetProfiler::ms(acquired-begin), task=BestnetProfiler::ms(done-acquired);
+		if(wait+task>=30.0)
+			logGlobal->info("BESTNET EVENT user lock=%.2f task=%.2f",wait,task);
 
 		return;
 	}
@@ -551,16 +557,13 @@ void InputHandler::dispatchMainThread(const std::function<void()> & functor)
 {
 	auto heapFunctor = std::make_unique<std::function<void()>>(functor);
 
-	SDL_Event event;
+	// Publish before waking the GUI: otherwise it can consume an empty queue.
+	dispatchedTasks.push(std::move(heapFunctor));
+	SDL_Event event{};
 	event.user.type = SDL_EVENT_USER;
 	event.user.code = 0;
-	event.user.data1 = nullptr;
-	event.user.data2 = nullptr;
-	SDL_PushEvent(&event);
-
-	// NOTE: approach with dispatchedTasks container is a bit excessive
-	// used mostly to prevent false-positives leaks in analyzers
-	dispatchedTasks.push(std::move(heapFunctor));
+	if(!SDL_PushEvent(&event))
+		logGlobal->warn("BESTNET EVENT wake failed: %s", SDL_GetError());
 }
 
 void InputHandler::handleUserEvent(const SDL_UserEvent & current)

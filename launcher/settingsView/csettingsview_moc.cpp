@@ -674,7 +674,7 @@ static void showVerokGraphics(QWidget * parent)
     lowLatency->setChecked(!settings["video"]["vsync"].Bool());
     lowLatency->setToolTip(QObject::tr("Experimental A/B test for presentation stalls. May cause tearing. The existing FPS limit remains unchanged."));
     layout->addWidget(lowLatency);
-    auto * skipTransitions = new QCheckBox(QObject::tr("Diagnostic: skip map fades and teleport transitions"), &dialog);
+    auto * skipTransitions = new QCheckBox(QObject::tr("Diagnostic: skip map fades and teleport transitions (normally OFF)"), &dialog);
     skipTransitions->setChecked(settings["video"]["bestnetSkipTransitions"].Bool());
     skipTransitions->setToolTip(QObject::tr("Temporary isolation test. Object fades and teleport transitions are skipped; hero movement, terrain animations and game-state synchronization are preserved. Restart the game after changing."));
     layout->addWidget(skipTransitions);

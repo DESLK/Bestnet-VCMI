@@ -116,9 +116,16 @@ void GameEngine::fakeMouseMove()
 
 [[noreturn]] void GameEngine::mainLoop()
 {
+	auto previousPresent=BestnetProfiler::Clock::now();
+	double pollTotal=0.0, pollMax=0.0;
+	unsigned skipped=0;
 	for (;;)
 	{
+		const auto pollStart=BestnetProfiler::Clock::now();
 		input().fetchEvents();
+		const double pollMs=BestnetProfiler::ms(BestnetProfiler::Clock::now()-pollStart);
+		pollTotal+=pollMs;
+		pollMax=std::max(pollMax,pollMs);
 
 		// A frame with nothing new to show would still hold interfaceMutex, which is the lock the
 		// network thread needs to produce the next one. The time bound is only a safety net.
@@ -129,6 +136,7 @@ void GameEngine::fakeMouseMove()
 			// Nothing to show yet - sleep 1ms, just enough to stop the SDL_PollEvent busy-spin.
 			// Not framerateDelay(): it pads to a full frame every call, delaying the netpack
 			// this skip exists to keep fast.
+			++skipped;
 			std::this_thread::sleep_for(std::chrono::milliseconds(1));
 			continue;
 		}
@@ -142,6 +150,12 @@ void GameEngine::fakeMouseMove()
 		const auto done = BestnetProfiler::Clock::now();
 		const auto & p = BestnetProfiler::frame;
 		const double total = BestnetProfiler::ms(done-start);
+		const double gap=BestnetProfiler::ms(done-previousPresent);
+		if(gap>=50.0 || pollMax>=30.0)
+			logGlobal->info("BESTNET GAP interval=%.2f pollTotal=%.2f pollMax=%.2f skipped=%u frame=%.2f lock=%.2f",gap,pollTotal,pollMax,skipped,total,p.lockMs);
+		previousPresent=done;
+		pollTotal=pollMax=0.0;
+		skipped=0;
 		if(p.clicks || total >= 50.0)
 			logGlobal->info("BESTNET PERF clicks=%u queueMax=%.2f clickHandlers=%.2f dispatchToPresent=%.2f total=%.2f lock=%.2f reclaim=%.2f update=%.2f dispatch=%.2f redraw=%.2f finish=%.2f present=%.2f imageHits=%u imageMisses=%u grading=%.2f textureCreate=%.2f canvasUploads=%u canvasUpload=%.2f destroyed=%u destruction=%.2f compose=%.2f cursor=%.2f swap=%.2f",
 				p.clicks,p.queueMs,p.eventMs,p.clicks ? BestnetProfiler::ms(done-p.firstClick) : 0.0,total,p.lockMs,p.reclaimMs,p.updateMs,p.dispatchMs,p.redrawMs,p.finishMs,BestnetProfiler::ms(done-beforePresent),p.hits,p.misses,p.gradingMs,p.textureMs,p.uploads,p.uploadMs,p.destroyed,p.destructionMs,p.composeMs,p.cursorMs,p.swapMs);

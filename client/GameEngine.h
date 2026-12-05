@@ -61,7 +61,7 @@ private:
 	int maxPerformanceOverlayTextWidth = 0;
 
 	/// Longest the display may go unredrawn while the game reports nothing new to show
-	static constexpr auto maxFrameSkipDuration = std::chrono::milliseconds(100);
+	static constexpr auto maxFrameSkipDuration = std::chrono::milliseconds(16);
 	std::chrono::steady_clock::time_point lastFrameRendered = std::chrono::steady_clock::now();
 
 	void updateFrame();
