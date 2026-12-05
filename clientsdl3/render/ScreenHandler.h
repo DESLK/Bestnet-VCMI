@@ -13,6 +13,10 @@
 #include "lib/CConfigHandler.h"
 #include "lib/Point.h"
 #include "IScreenHandler.h"
+#include "BestnetHermite.h"
+#ifdef BESTNET_NATIVE_METAL
+#include "BestnetMetal.h"
+#endif
 
 struct SDL_Texture;
 struct SDL_Window;
@@ -39,6 +43,14 @@ class ScreenHandler final : public IScreenHandler
 {
 	SDL_Window * mainWindow = nullptr;
 	SDL_Texture * screenTexture = nullptr;
+	BestnetHermite::Pass bestnetHermite;
+#ifdef BESTNET_NATIVE_METAL
+	BestnetMetal::Pass bestnetMetal;
+	bool presentMetal();
+#endif
+	bool presentHermite();
+	std::string bestnetMetalReason;
+	std::string bestnetLoggedState;
 
 	/// Render target every window draws into while the GPU path is active. Replaces
 	/// uploading `screen` each frame; `screen` stays allocated for screenshots and sizing.

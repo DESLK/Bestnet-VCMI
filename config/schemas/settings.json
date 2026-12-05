@@ -206,6 +206,9 @@
 				"upscalingFilterSharpness",
 				"fontUpscalingFilter",
 				"downscalingFilter",
+				"bestnetHermite",
+				"bestnetColorProfile",
+				"bestnetVerok",
 				"allowPortrait",
 				"asyncUpscaling",
 				"useHdTextures",
@@ -306,6 +309,47 @@
 					"type" : "number",
 					"default" : 0.2,
 					"description" : "Sharpen strength for upscaling filters that support it (currently AMD FSR RCAS, used by the *rcas filters); 0 is strongest, higher values are weaker"
+				},
+				"bestnetVerok" : {
+					"type" : "object",
+					"default" : {},
+					"additionalProperties" : false,
+					"required" : [ "saturation", "hue", "inputBlack", "inputWhite", "gamma", "outputBlack", "outputWhite", "redInputBlack", "redInputWhite", "redGamma", "redOutputBlack", "redOutputWhite", "greenInputBlack", "greenInputWhite", "greenGamma", "greenOutputBlack", "greenOutputWhite", "blueInputBlack", "blueInputWhite", "blueGamma", "blueOutputBlack", "blueOutputWhite" ],
+					"properties" : {
+						"saturation" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 58 },
+						"hue" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 50 },
+						"inputBlack" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 0 },
+						"inputWhite" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 100 },
+						"gamma" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 50 },
+						"outputBlack" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 0 },
+						"outputWhite" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 100 },
+						"redInputBlack" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 0 },
+						"redInputWhite" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 100 },
+						"redGamma" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 50 },
+						"redOutputBlack" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 0 },
+						"redOutputWhite" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 100 },
+						"greenInputBlack" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 0 },
+						"greenInputWhite" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 100 },
+						"greenGamma" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 50 },
+						"greenOutputBlack" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 0 },
+						"greenOutputWhite" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 100 },
+						"blueInputBlack" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 0 },
+						"blueInputWhite" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 100 },
+						"blueGamma" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 50 },
+						"blueOutputBlack" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 0 },
+						"blueOutputWhite" : { "type" : "number", "minimum" : 0, "maximum" : 100, "default" : 100 }
+					}
+				},
+				"bestnetColorProfile" : {
+					"type" : "string",
+					"enum" : [ "classic", "vivid", "verok", "verok-metal" ],
+					"default" : "classic",
+					"description" : "Clean-engine final-frame Metal color grading; legacy CPU profiles use original colors"
+				},
+				"bestnetHermite" : {
+					"type" : "boolean",
+					"default" : false,
+					"description" : "Experimental Bestnet final-frame Hermite upscale (SDL3 GPU only)"
 				},
 				"downscalingFilter" : {
 					"type" : "string",

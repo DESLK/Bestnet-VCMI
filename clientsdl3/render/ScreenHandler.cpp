@@ -11,6 +11,7 @@
 #include "StdInc.h"
 #include "ScreenHandler.h"
 #include "GpuResources.h"
+#include <cmath>
 
 #include "SDL_Extensions.h"
 
@@ -779,6 +780,10 @@ std::string ScreenHandler::getPreferredRenderingDriver() const
 
 void ScreenHandler::destroyScreenBuffers()
 {
+	bestnetHermite.reset();
+#ifdef BESTNET_NATIVE_METAL
+	bestnetMetal.reset();
+#endif
 	if(nullptr != screen)
 	{
 		SDL_DestroySurface(screen);
@@ -1076,9 +1081,84 @@ void ScreenHandler::presentScreenTexture()
 		GpuResources::get().processPendingTextureDestruction();
 	}
 
-	composeFrame();
+	bool native=false;
+#ifdef BESTNET_NATIVE_METAL
+	native=presentMetal();
+#endif
+	const bool hermite=!native && presentHermite();
+	if(!native && !hermite)
+		composeFrame();
+	const char * mode=native ? "Metal GPU" : hermite ? "SDL Hermite" : "Classic";
+	if(bestnetLoggedState!=mode)
+	{
+		bestnetLoggedState=mode;
+		logGlobal->info("BESTNET CLEAN graphics=%s reason=%s",mode,bestnetMetalReason);
+	}
 	ENGINE->cursor().render();
 	SDL_RenderPresent(renderer);
+}
+
+#ifdef BESTNET_NATIVE_METAL
+bool ScreenHandler::presentMetal()
+{
+    bestnetMetalReason.clear();
+    if(settings["video"]["bestnetColorProfile"].String()!="verok-metal") return false;
+    if(!screen || !isGpuRenderingEnabled()) { bestnetMetalReason="GPU rendering unavailable"; return false; }
+    auto * r=GpuResources::get().renderer();
+    if(std::string(SDL_GetRendererName(r))!="metal") { bestnetMetalReason="Select Metal renderer"; return false; }
+    SDL_FRect bounds{};
+    if(!SDL_GetRenderLogicalPresentationRect(r,&bounds)) { bestnetMetalReason="Presentation bounds unavailable"; return false; }
+    const int w=int(std::lround(bounds.w)),h=int(std::lround(bounds.h));
+    if(!bestnetMetal.prepare(r,screen->w,screen->h,w,h)) { bestnetMetalReason=bestnetMetal.error(); return false; }
+    if(!SDL_SetRenderTarget(r,bestnetMetal.frame())) { bestnetMetalReason="Source target bind failed"; return false; }
+    if(!SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED))
+    { SDL_SetRenderTarget(r,nullptr); bestnetMetalReason="Source logical presentation failed"; return false; }
+    composeFrame();
+    auto controls=BestnetColor::defaults();
+    static constexpr const char * keys[]={"saturation","hue","inputBlack","inputWhite","gamma","outputBlack","outputWhite","redInputBlack","redInputWhite","redGamma","redOutputBlack","redOutputWhite","greenInputBlack","greenInputWhite","greenGamma","greenOutputBlack","greenOutputWhite","blueInputBlack","blueInputWhite","blueGamma","blueOutputBlack","blueOutputWhite"};
+    for(unsigned i=0;i<controls.size();++i)
+        controls[i]=int(std::clamp(settings["video"]["bestnetVerok"][keys[i]].Float(),0.0,100.0));
+    const bool ok=bestnetMetal.draw(r,controls,settings["video"]["bestnetHermite"].Bool());
+    SDL_SetRenderTarget(r,nullptr);
+    bestnetMetalReason=ok ? "Native pass submitted" : bestnetMetal.error();
+    return ok;
+}
+#endif
+
+bool ScreenHandler::presentHermite()
+{
+	if(!isGpuRenderingEnabled() || !settings["video"]["bestnetHermite"].Bool() || !screen)
+		return false;
+	SDL_Renderer * renderer = GpuResources::get().renderer();
+	int logicalW = 0, logicalH = 0;
+	SDL_RendererLogicalPresentation mode;
+	SDL_FRect bounds{};
+	if(!SDL_GetRenderLogicalPresentation(renderer, &logicalW, &logicalH, &mode) ||
+	   !SDL_GetRenderLogicalPresentationRect(renderer, &bounds))
+		return false;
+	const int left = static_cast<int>(std::lround(bounds.x));
+	const int top = static_cast<int>(std::lround(bounds.y));
+	const int width = static_cast<int>(std::lround(bounds.x + bounds.w)) - left;
+	const int height = static_cast<int>(std::lround(bounds.y + bounds.h)) - top;
+	// Fractional letterbox boundaries do not map exactly to the cached pixel stripes.
+	// Fall back to normal composition rather than disturb the window coordinate system.
+	if(mode == SDL_LOGICAL_PRESENTATION_DISABLED || logicalW <= 0 || logicalH <= 0 ||
+	   std::abs(bounds.x-left) > 0.01f || std::abs(bounds.y-top) > 0.01f ||
+	   std::abs(bounds.w-width) > 0.01f || std::abs(bounds.h-height) > 0.01f)
+		return false;
+	if(!bestnetHermite.prepare(renderer, screen->w, screen->h, width, height))
+		return false;
+	if(!SDL_SetRenderTarget(renderer, bestnetHermite.sourceFrame()))
+		return false;
+	bool ok = SDL_SetRenderLogicalPresentation(renderer, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED);
+	if(ok)
+	{
+		composeFrame();
+		ok = bestnetHermite.draw(renderer, logicalW, logicalH);
+	}
+	const bool targetRestored = SDL_SetRenderTarget(renderer, nullptr);
+	// SDL stores logical presentation per render target; the window was not modified.
+	return ok && targetRestored;
 }
 
 void ScreenHandler::composeFrame() const
