@@ -74,3 +74,7 @@ Opt-in `verok-metal` profile bypasses CPU per-asset grading (existing SDLImage p
 ## BUILD 14 — SDL 3.4.16 native Metal compatibility
 
 BUILD 13 failed compiling the newer SDL_PROP_TEXTURE_METAL_TEXTURE_POINTER API. Confirmed the pinned SDL 3.4.16 backend source implements CVPixelBuffer IOSurface imports for ARGB8888 targets, with BGRA8Unorm in SDR sRGB, and commits the previous encoder on render target switches. Use an IOSurface-backed shared source and a native Metal shader-read view on the same renderer device; keep the output as an SDL render target. Retain the source buffer and native texture until reset. Reject unsupported output color spaces. No dependency upgrades, no CPU readback, no animation changes. Compile and runtime shader validation remain required.
+
+## BUILD 15 — visible render path and trial HD color preset
+
+Report the actual submitted rendering path (Metal GPU, Metal FALLBACK, Verok CPU, Vivid CPU, Classic; / H indicates Hermite requested in successful native pass or executed in the SDL pass) in the performance overlay. Route mode transitions and initialization failure details through the VCMI logGlobal logger so grep BESTNET METAL works on the standard client log, not just SDL logging. The overlay displays the preceding submitted frame; it does not prove GPU completion or pixel correctness. Add opt-in HD Color trial preset (63% saturation, 52% master gamma, otherwise existing defaults); no calibration claim. No animation changes. The previous preset remains unchanged. Validate with separately exported logs for each profile.

@@ -51,6 +51,9 @@ class ScreenHandler final : public IScreenHandler
 	uint64_t bestnetLastPresentNs = 0;
 	uint64_t bestnetLastLagLogNs = 0;
 	bool presentHermite();
+	std::string bestnetStatus = "Initializing";
+	std::string bestnetMetalReason;
+	std::string bestnetLoggedState;
 
 	/// Render target every window draws into while the GPU path is active. Replaces
 	/// uploading `screen` each frame; `screen` stays allocated for screenshots and sizing.
@@ -180,6 +183,7 @@ public:
 	void clearPresentedCanvas(GpuRenderLayer layer) final;
 	void updateScreenTexture() final;
 	void presentScreenTexture() final;
+	const char * bestnetRenderStatus() const final { return bestnetStatus.c_str(); }
 
 	std::vector<Point> getSupportedResolutions() const final;
 	std::vector<Point> getSupportedResolutions(int displayIndex) const;

@@ -266,7 +266,7 @@ void GameEngine::drawPerformanceOverlay()
 	std::string time = TextOperations::getFormattedTimeLocal(std::time(nullptr));
 	std::string power = powerState.powerState == PowerStateMode::UNKNOWN ? "" : powerSymbol + std::to_string(powerState.percent) + "%";
 
-	std::string textToDisplay = time + (power.empty() ? "" : " | " + power) + " | " + fps;
+	std::string textToDisplay = time + (power.empty() ? "" : " | " + power) + " | " + fps + " | " + screenHandler().bestnetRenderStatus();
 
 	maxPerformanceOverlayTextWidth = std::max(maxPerformanceOverlayTextWidth, static_cast<int>(fontPtr->getStringWidth(textToDisplay))); // do not get smaller (can cause graphical glitches)
 

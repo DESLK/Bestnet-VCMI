@@ -1096,9 +1096,20 @@ void ScreenHandler::presentScreenTexture()
 #ifdef BESTNET_NATIVE_METAL
 	native = presentMetal();
 #endif
-	const bool hermite = native || presentHermite();
-	if(!hermite)
+	const bool hermite = !native && presentHermite();
+	if(!native && !hermite)
 		composeFrame();
+	const auto profile = settings["video"]["bestnetColorProfile"].String();
+	const bool requested = profile == "verok-metal";
+	bestnetStatus = native ? "Metal GPU" : requested ? "Metal FALLBACK" : profile == "verok" ? "Verok CPU" : profile == "vivid" ? "Vivid CPU" : "Classic";
+	if(native ? settings["video"]["bestnetHermite"].Bool() : hermite)
+		bestnetStatus += " / H";
+	const std::string state=bestnetStatus+" | "+bestnetMetalReason+" | "+profile+" | "+SDL_GetRendererName(renderer);
+	if(state!=bestnetLoggedState)
+	{
+		bestnetLoggedState=state;
+		logGlobal->info("BESTNET METAL mode=%s requested=%s renderer=%s reason=%s",bestnetStatus,profile,SDL_GetRendererName(renderer),bestnetMetalReason);
+	}
 	const uint64_t composed = SDL_GetTicksNS();
 	ENGINE->cursor().render();
 	SDL_RenderPresent(renderer);
@@ -1110,23 +1121,25 @@ void ScreenHandler::presentScreenTexture()
 		bestnetLastLagLogNs = finished;
 		logGlobal->warn("Bestnet frame stall: interval %.2f ms, compose %.2f ms, cursor/present %.2f ms, Hermite %s",
 			frameInterval/1000000.0, (composed-start)/1000000.0, (finished-composed)/1000000.0,
-			hermite ? "active" : "inactive");
+			(native || hermite) ? "active" : "inactive");
 	}
 }
 
 #ifdef BESTNET_NATIVE_METAL
 bool ScreenHandler::presentMetal()
 {
-    if(!screen || !isGpuRenderingEnabled() || settings["video"]["bestnetColorProfile"].String()!="verok-metal") return false;
+    bestnetMetalReason.clear();
+    if(settings["video"]["bestnetColorProfile"].String()!="verok-metal") return false;
+    if(!screen || !isGpuRenderingEnabled()) { bestnetMetalReason="GPU rendering unavailable"; return false; }
     auto * r=GpuResources::get().renderer();
-    if(std::string(SDL_GetRendererName(r))!="metal") return false;
+    if(std::string(SDL_GetRendererName(r))!="metal") { bestnetMetalReason="Select Metal renderer"; return false; }
     SDL_FRect bounds{};
-    if(!SDL_GetRenderLogicalPresentationRect(r,&bounds)) return false;
+    if(!SDL_GetRenderLogicalPresentationRect(r,&bounds)) { bestnetMetalReason="Presentation bounds unavailable"; return false; }
     const int w=int(std::lround(bounds.w)),h=int(std::lround(bounds.h));
-    if(!bestnetMetal.prepare(r,screen->w,screen->h,w,h)) return false;
-    if(!SDL_SetRenderTarget(r,bestnetMetal.frame())) return false;
+    if(!bestnetMetal.prepare(r,screen->w,screen->h,w,h)) { bestnetMetalReason=bestnetMetal.error(); return false; }
+    if(!SDL_SetRenderTarget(r,bestnetMetal.frame())) { bestnetMetalReason="Source target bind failed"; return false; }
     if(!SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED))
-    { SDL_SetRenderTarget(r,nullptr); return false; }
+    { SDL_SetRenderTarget(r,nullptr); bestnetMetalReason="Source logical presentation failed"; return false; }
     composeFrame();
     auto controls=BestnetColor::defaults();
     static constexpr const char * keys[]={"saturation","hue","inputBlack","inputWhite","gamma","outputBlack","outputWhite","redInputBlack","redInputWhite","redGamma","redOutputBlack","redOutputWhite","greenInputBlack","greenInputWhite","greenGamma","greenOutputBlack","greenOutputWhite","blueInputBlack","blueInputWhite","blueGamma","blueOutputBlack","blueOutputWhite"};
@@ -1134,6 +1147,7 @@ bool ScreenHandler::presentMetal()
         controls[i]=int(std::clamp(settings["video"]["bestnetVerok"][keys[i]].Float(),0.0,100.0));
     const bool ok=bestnetMetal.draw(r,controls,settings["video"]["bestnetHermite"].Bool());
     SDL_SetRenderTarget(r,nullptr);
+    bestnetMetalReason=ok ? "Native pass submitted" : bestnetMetal.error();
     return ok;
 }
 #endif

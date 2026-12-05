@@ -614,7 +614,7 @@ static void showVerokGraphics(QWidget * parent)
     dialog.setWindowTitle(QObject::tr("Graphics by Verok"));
     dialog.resize(540,480);
     auto * layout = new QVBoxLayout(&dialog);
-    auto * description = new QLabel(QObject::tr("Experimental SDL3 graphics • Changes apply after restarting the game."), &dialog);
+    auto * description = new QLabel(QObject::tr("Experimental SDL3 graphics • Changes apply after restarting the game. Native Metal requires the Metal renderer. HD Color is a trial preset, not a calibrated reference."), &dialog);
     description->setWordWrap(true);
     layout->addWidget(description);
     auto * form = new QFormLayout;
@@ -673,6 +673,14 @@ static void showVerokGraphics(QWidget * parent)
     auto * buttons = new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);
     auto * reset = buttons->addButton(QObject::tr("Neutral colors"),QDialogButtonBox::ResetRole);
     auto * recommended = buttons->addButton(QObject::tr("Verok preset"),QDialogButtonBox::ResetRole);
+    auto * hd = buttons->addButton(QObject::tr("HD Color (trial)"),QDialogButtonBox::ResetRole);
+    QObject::connect(hd,&QPushButton::clicked,&dialog,[=](){
+        if(profile->findData("verok-metal")>=0) profile->setCurrentIndex(profile->findData("verok-metal"));
+        else profile->setCurrentIndex(2);
+        hermite->setChecked(true);
+        for(std::size_t k=0;k<values.size();++k) values[k]->setValue(defaults[k]);
+        values[0]->setValue(63); values[4]->setValue(52);
+    });
     QObject::connect(reset,&QPushButton::clicked,&dialog,[=](){
         for(std::size_t i=0;i<values.size();++i) values[i]->setValue(i==0 ? 50 : defaults[i]);
     });

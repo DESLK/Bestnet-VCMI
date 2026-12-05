@@ -50,6 +50,7 @@ class IScreenHandler
 {
 public:
 	virtual ~IScreenHandler() = default;
+	virtual const char * bestnetRenderStatus() const { return "SDL3"; }
 
 	/// Updates window state after fullscreen state has been changed in settings
 	virtual bool onScreenResize(bool keepWindowResolution) = 0;

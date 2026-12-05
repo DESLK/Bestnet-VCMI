@@ -102,35 +102,36 @@ void Pass::reset()
     if(pipeline) CFRelease(pipeline);
     if(sourceNative) CFRelease(sourceNative);
     if(sourceBuffer) CFRelease(sourceBuffer);
-    source=output=nullptr; pipeline=sourceNative=sourceBuffer=nullptr; sw=sh=dw=dh=0; failed=false;
+    source=output=nullptr; pipeline=sourceNative=sourceBuffer=nullptr; sw=sh=dw=dh=0; failed=false; lastError.clear();
 }
 bool Pass::prepare(SDL_Renderer * r,int w,int h,int ow,int oh)
 {
-    if(failed || w<=0 || h<=0 || ow<=0 || oh<=0) return false;
+    if(failed) return false;
+    if(w<=0 || h<=0 || ow<=0 || oh<=0) { lastError="Invalid target dimensions"; return false; }
     if(source && output && pipeline && sw==w && sh==h && dw==ow && dh==oh) return true;
     reset();
     @autoreleasepool {
         // SDL chooses BGRA8Unorm for ARGB8888 in its SDR sRGB renderer.
         if(SDL_GetNumberProperty(SDL_GetRendererProperties(r),SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,SDL_COLORSPACE_UNKNOWN)!=SDL_COLORSPACE_SRGB)
-        { failed=true; SDL_Log("BESTNET METAL: only SDR sRGB renderer supported"); return false; }
+        { failed=true; lastError="Unsupported output color space (requires SDR sRGB)"; return false; }
         CAMetalLayer * layer=(__bridge CAMetalLayer*)SDL_GetRenderMetalLayer(r);
         id<MTLDevice> device=layer.device;
-        if(!device) { failed=true; SDL_Log("BESTNET METAL: no Metal device"); return false; }
+        if(!device) { failed=true; lastError="No Metal device"; return false; }
         source=sharedSource(r,device,w,h,sourceNative,sourceBuffer);
         output=target(r,ow,oh);
         if(!source || !output)
-        { reset(); failed=true; SDL_Log("BESTNET METAL: shared target creation failed: %s",SDL_GetError()); return false; }
+        { const std::string reason=SDL_GetError(); reset(); failed=true; lastError="Shared target creation failed: "+reason; return false; }
         NSError * error=nil;
         MTLCompileOptions * opts=[[MTLCompileOptions alloc] init];
         opts.fastMathEnabled=NO;
         id<MTLLibrary> lib=[device newLibraryWithSource:[NSString stringWithUTF8String:shader] options:opts error:&error];
-        if(!lib) { SDL_Log("BESTNET METAL: shader compile failed: %s",error.localizedDescription.UTF8String); reset(); failed=true; return false; }
+        if(!lib) { const char * reason=error.localizedDescription.UTF8String; const std::string detail=reason?reason:"unknown"; reset(); failed=true; lastError="Shader compilation failed: "+detail; return false; }
         MTLRenderPipelineDescriptor * desc=[[MTLRenderPipelineDescriptor alloc] init];
         desc.vertexFunction=[lib newFunctionWithName:@"bestnet_vertex"];
         desc.fragmentFunction=[lib newFunctionWithName:@"bestnet_fragment"];
         desc.colorAttachments[0].pixelFormat=MTLPixelFormatBGRA8Unorm;
         id<MTLRenderPipelineState> ps=[device newRenderPipelineStateWithDescriptor:desc error:&error];
-        if(!ps) { SDL_Log("BESTNET METAL: pipeline failed: %s",error.localizedDescription.UTF8String); reset(); failed=true; return false; }
+        if(!ps) { const char * reason=error.localizedDescription.UTF8String; const std::string detail=reason?reason:"unknown"; reset(); failed=true; lastError="Pipeline creation failed: "+detail; return false; }
         pipeline=(__bridge_retained void*)ps; sw=w;sh=h;dw=ow;dh=oh;
         SDL_Log("BESTNET METAL: native final-frame pipeline ready %dx%d -> %dx%d",w,h,ow,oh);
         return true;
@@ -138,6 +139,7 @@ bool Pass::prepare(SDL_Renderer * r,int w,int h,int ow,int oh)
 }
 bool Pass::draw(SDL_Renderer * r,const BestnetColor::Controls & controls,bool hermite)
 {
+    lastError="Native output target / encoder / copy failed";
     if(!pipeline || !SDL_SetRenderTarget(r,output)) return false;
     if(!SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED) || !SDL_FlushRenderer(r))
     { SDL_SetRenderTarget(r,nullptr); return false; }
