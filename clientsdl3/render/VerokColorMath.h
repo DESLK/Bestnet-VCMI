@@ -31,24 +31,59 @@
 
 namespace VerokColor
 {
-// Port of HeroesGL's LEV_SAT and LEV_GAMMA_A operations.
-// The original shader uses equal RGB weights, not luminance weights.
-// Sliders are normalized as in HeroesGL ShaderProgram::Update.
-inline std::array<uint8_t,3> grade(uint8_t r,uint8_t g,uint8_t b,double saturation=0.5,double gamma=0.5)
+struct Levels
 {
-    saturation=std::clamp(saturation,0.0,1.0);
-    gamma=std::clamp(gamma,0.01,1.0);
-    const double factor=4.0*saturation*saturation;
+    double inputLeft=0, inputRight=1, gamma=0.5, outputLeft=0, outputRight=1;
+};
+struct Adjustment
+{
+    double saturation=0.5, hue=0.5;
+    std::array<Levels,3> rgb{};
+    Levels master{};
+};
+inline double unit(double x, double fallback)
+{
+    return std::isfinite(x) ? std::clamp(x,0.0,1.0) : fallback;
+}
+inline double levels(double x,const Levels & l)
+{
+    const double lo=unit(l.inputLeft,0), hi=unit(l.inputRight,1);
+    // Invalid ranges are treated as identity, avoiding division by zero.
+    x=std::clamp(hi>lo ? (x-lo)/(hi-lo) : x,0.0,1.0);
+    const double gamma=std::max(0.01,unit(l.gamma,0.5));
     const double exponent=1.0/std::pow(2.0*gamma,3.32);
-    const std::array<double,3> rgb{r/255.0,g/255.0,b/255.0};
-    const double mean=(rgb[0]+rgb[1]+rgb[2])/3.0;
+    return std::clamp(std::pow(x,exponent)*(unit(l.outputRight,1)-unit(l.outputLeft,0))+unit(l.outputLeft,0),0.0,1.0);
+}
+inline std::array<uint8_t,3> grade(uint8_t r,uint8_t g,uint8_t b,const Adjustment & a)
+{
+    std::array<double,3> rgb{r/255.0,g/255.0,b/255.0};
+    const auto original=rgb;
+    const double hue=unit(a.hue,0.5);
+    const double u=hue<0.5 ? 2*hue : 2*hue-1;
+    // Port of HeroesGL LEV_HUE_L/R using its channel permutations.
+    if(hue!=0.5)
+        for(std::size_t i=0;i<3;++i)
+        {
+            const double c=original[i], gbr=original[(i+1)%3], brg=original[(i+2)%3];
+            rgb[i]=hue<0.5
+                ? brg+0.5*u*(c-gbr+u*(gbr-5*brg+4*c+3*u*(brg-c)))
+                : c+0.5*u*(gbr-brg+u*(brg-5*c+4*gbr+3*u*(c-gbr)));
+        }
+    const double saturation=unit(a.saturation,0.5), factor=4*saturation*saturation;
+    const double mean=(rgb[0]+rgb[1]+rgb[2])/3;
     std::array<uint8_t,3> result{};
     for(std::size_t i=0;i<3;++i)
     {
-        // Clamp before pow to avoid undefined negative-base fractional exponent.
-        const double channel=std::clamp((rgb[i]-mean)*factor+mean,0.0,1.0);
-        result[i]=static_cast<uint8_t>(std::lround(255.0*std::pow(channel,exponent)));
+        const double channel=(rgb[i]-mean)*factor+mean;
+        result[i]=static_cast<uint8_t>(std::lround(255*levels(levels(channel,a.rgb[i]),a.master)));
     }
     return result;
+}
+inline std::array<uint8_t,3> grade(uint8_t r,uint8_t g,uint8_t b,double saturation=0.5,double gamma=0.5)
+{
+    Adjustment a;
+    a.saturation=saturation;
+    a.master.gamma=gamma;
+    return grade(r,g,b,a);
 }
 }

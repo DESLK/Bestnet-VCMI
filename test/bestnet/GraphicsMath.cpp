@@ -27,6 +27,18 @@ int main()
     assert(verokGrass[1]-verokGrass[2]>40);
     assert(verokGrass[1]>verokGrass[0] && verokGrass[0]>verokGrass[2]);
     assert(VerokColor::grade(128,128,128,0.5,0.55)[0]>128);
+    VerokColor::Adjustment adj;
+    adj.hue=0;
+    assert((VerokColor::grade(12,34,56,adj)==std::array<uint8_t,3>{56,12,34}));
+    adj.hue=1;
+    assert((VerokColor::grade(12,34,56,adj)==std::array<uint8_t,3>{34,56,12}));
+    adj=VerokColor::Adjustment{};
+    adj.master.inputLeft=0.25;
+    adj.master.inputRight=0.75;
+    assert((VerokColor::grade(0,128,255,adj)==std::array<uint8_t,3>{0,129,255}));
+    adj=VerokColor::Adjustment{};
+    adj.rgb[0].outputRight=0.5;
+    assert((VerokColor::grade(255,255,255,adj)==std::array<uint8_t,3>{128,255,255}));
     const auto grass=vivid(42,66,26);
     assert(grass[1]-grass[2]>40);
     assert(grass[1]>grass[0] && grass[0]>grass[2]);

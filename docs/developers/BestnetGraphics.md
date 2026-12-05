@@ -30,3 +30,7 @@ Source: https://github.com/dblblaster/HeroesGL/blob/d47b8a7ca2795809aba0fbf39357
 ## Verok color profile
 
 `video.bestnetColorProfile = "verok"` enables a texture-upload port of HeroesGL LEV_SAT and LEV_GAMMA_A, with equal-weight RGB mean, slider-to-factor mapping 4*saturation^2, and gamma exponent 1/(2*gamma)^3.32. Source: preserved MIT shader and Heroes3GL/ShaderProgram.cpp at d47b8a7ca2795809aba0fbf39357ad44c3dceffe. The preset uses 0.58 saturation and 0.5 gamma (neutral gamma), an experimental choice, not a recovered HD Mod setting. The port clamps before pow for numerical safety. Hue and input/output levels are not yet exposed, and the port is applied before texture blending rather than to the final frame. Original color keys and premultiplied-alpha fallback remain unchanged. Restart after selecting classic, vivid or verok. Exact final-frame equivalence is not established.
+
+## Hue and Levels algorithm port (experimental branch)
+
+The MIT-derived VerokColorMath.h now includes both hue polynomials and per-channel plus master input levels, gamma and output levels in original shader order. Neutral settings keep the existing asset profile behavior; the new controls are not yet exposed in the application. Invalid ranges use identity input mapping and gamma is bounded to avoid undefined arithmetic. Tests cover neutral RGB, channel permutations and level endpoints. Full-frame shader and visual validation remain outstanding.
