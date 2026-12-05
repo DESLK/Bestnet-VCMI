@@ -19,7 +19,7 @@ vertex V bestnet_vertex(uint i [[vertex_id]])
     float2 uv=float2((i==1)?2.0:0.0,(i==2)?2.0:0.0);
     return {float4(uv.x*2.0-1.0,1.0-uv.y*2.0,0.0,1.0),uv};
 }
-float level(float x,float lo,float hi,float g,float a,float b)
+float bestnetApplyLevels(float x,float lo,float hi,float g,float a,float b)
 {
     x=clamp(hi>lo?(x-lo)/(hi-lo):x,0.0,1.0);
     return clamp(pow(x,1.0/pow(2.0*max(g,0.01),3.32))*(b-a)+a,0.0,1.0);
@@ -49,8 +49,8 @@ fragment float4 bestnet_fragment(V in [[stage_in]],texture2d<float> tex [[textur
     for(uint i=0;i<3;++i)
     {
         uint j=7+i*5;
-        col[i]=level(col[i],c[j],c[j+1],c[j+2],c[j+3],c[j+4]);
-        col[i]=level(col[i],c[2],c[3],c[4],c[5],c[6]);
+        col[i]=bestnetApplyLevels(col[i],c[j],c[j+1],c[j+2],c[j+3],c[j+4]);
+        col[i]=bestnetApplyLevels(col[i],c[2],c[3],c[4],c[5],c[6]);
     }
     return float4(col,1.0);
 }

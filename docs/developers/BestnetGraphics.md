@@ -78,3 +78,7 @@ BUILD 13 failed compiling the newer SDL_PROP_TEXTURE_METAL_TEXTURE_POINTER API. 
 ## BUILD 15 — visible render path and trial HD color preset
 
 Report the actual submitted rendering path (Metal GPU, Metal FALLBACK, Verok CPU, Vivid CPU, Classic; / H indicates Hermite requested in successful native pass or executed in the SDL pass) in the performance overlay. Route mode transitions and initialization failure details through the VCMI logGlobal logger so grep BESTNET METAL works on the standard client log, not just SDL logging. The overlay displays the preceding submitted frame; it does not prove GPU completion or pixel correctness. Add opt-in HD Color trial preset (63% saturation, 52% master gamma, otherwise existing defaults); no calibration claim. No animation changes. The previous preset remains unchanged. Validate with separately exported logs for each profile.
+
+## BUILD 16 — Metal runtime shader compilation hotfix
+
+BUILD 15 on Apple Silicon reported `Shader compilation failed: program_source:40:16: error: reference to 'level' is ambiguous`. Rename the MSL helper and both call sites to `bestnetApplyLevels` to avoid collision with Metal standard library identifiers. No changes to color math, presets, Hermite, or animation. Runtime shader validation remains necessary; successful C++ CI does not establish MSL runtime compilation success.
