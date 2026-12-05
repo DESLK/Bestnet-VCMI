@@ -3,6 +3,7 @@
 #include "../../clientsdl3/render/VerokColorMath.h"
 #include "../../clientsdl3/render/BestnetColorControls.h"
 #include "../../clientsdl3/render/BestnetHermiteMath.h"
+#include "../../clientsdl3/render/BestnetColorCache.h"
 #include <cassert>
 #include <iostream>
 int main()
@@ -75,6 +76,23 @@ int main()
         const VerokColor::PreparedAdjustment fast(a);
         for(int r=0;r<=255;r+=5) for(int g=0;g<=255;g+=5) for(int b=0;b<=255;b+=5)
             assert(fast.grade(r,g,b)==VerokColor::grade(r,g,b,a));
+    }
+    BestnetColor::ColorCache cache;
+    for(int p : {2,1,2})
+    {
+        auto c=BestnetColor::defaults();
+        for(int variant=0;variant<2;++variant)
+        {
+            c[4]=variant ? 63 : 50;
+            cache.configure(p,c);
+            auto a=BestnetColor::adjustment(c);
+            for(int repeat=0;repeat<2;++repeat)
+                for(int r=0;r<256;r+=7) for(int g=0;g<256;g+=7) for(int b=0;b<256;b+=7)
+                {
+                    const auto expected=p==2 ? VerokColor::grade(r,g,b,a) : vivid(r,g,b);
+                    assert(cache.grade(r,g,b)==expected);
+                }
+        }
     }
     std::cout << "Bestnet color and Hermite mathematical checks passed\n";
 }

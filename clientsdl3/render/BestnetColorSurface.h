@@ -3,6 +3,7 @@
 #include "BestnetColorMath.h"
 #include "VerokColorMath.h"
 #include "BestnetColorControls.h"
+#include "BestnetColorCache.h"
 #include <SDL3/SDL.h>
 
 namespace BestnetColor
@@ -21,7 +22,8 @@ inline SDL_Surface * gradedCopy(SDL_Surface * source, int profile, const Control
         SDL_DestroySurface(copy);
         return nullptr;
     }
-    const VerokColor::PreparedAdjustment adjustment(BestnetColor::adjustment(controls));
+    static thread_local ColorCache cache;
+    cache.configure(profile,controls);
     for(int y=0;y<copy->h;++y)
     {
         auto * row = static_cast<uint8_t *>(copy->pixels) + size_t(y)*copy->pitch;
@@ -29,7 +31,7 @@ inline SDL_Surface * gradedCopy(SDL_Surface * source, int profile, const Control
         {
             auto * p = row + size_t(x)*4;
             if(p[3] == 0) continue;
-            const auto v = profile == 2 ? adjustment.grade(p[0],p[1],p[2]) : vivid(p[0],p[1],p[2]);
+            const auto v = cache.grade(p[0],p[1],p[2]);
             p[0]=v[0]; p[1]=v[1]; p[2]=v[2];
         }
     }
