@@ -21,7 +21,6 @@
 #include "../GameInstance.h"
 
 #include "../../lib/Point.h"
-#include "../../lib/CConfigHandler.h"
 #include "../../lib/battle/CPlayerBattleCallback.h"
 #include "../../lib/battle/IBattleState.h"
 #include "../../lib/callback/CCallback.h"
@@ -347,7 +346,7 @@ size_t MapRendererAdventureContext::terrainImageIndex(size_t groupSize) const
 	if(!settingsAdventureTerrainAnimation)
 		return 0;
 
-	const auto baseFrameTime = static_cast<size_t>(std::clamp<int64_t>(settings["adventure"]["bestnetTerrainFrameMs"].Integer(), 60, 300));
+	size_t baseFrameTime = 180;
 	size_t frameCounter = animationTime / baseFrameTime;
 	size_t frameIndex = frameCounter % groupSize;
 	return frameIndex;

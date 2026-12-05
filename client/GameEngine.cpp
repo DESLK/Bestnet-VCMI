@@ -238,7 +238,7 @@ void GameEngine::drawPerformanceOverlay()
 	else if(powerState.powerState == PowerStateMode::CHARGING)
 		powerSymbol = fontPtr->canRepresentCharacter("🔌") ? "🔌 " : (LIBRARY->generaltexth->translate("vcmi.overlay.charging") + " ");
 
-	std::string fps = std::to_string(framerate().getFramerate())+" FPS";
+	std::string fps = std::to_string(framerate().getFramerate())+" FPS | "+std::to_string(static_cast<int>(std::round(framerate().getActualFrameMs())))+" ms | max "+std::to_string(static_cast<int>(std::round(framerate().getMaxFrameMs())))+" ms";
 	std::string time = TextOperations::getFormattedTimeLocal(std::time(nullptr));
 	std::string power = powerState.powerState == PowerStateMode::UNKNOWN ? "" : powerSymbol + std::to_string(powerState.percent) + "%";
 

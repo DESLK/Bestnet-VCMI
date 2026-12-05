@@ -45,4 +45,7 @@ public:
 
 	/// returns current estimation of frame rate
 	ui32 getFramerate() const;
+	double getActualFrameMs() const;
+	double getMaxFrameMs() const;
+	ui32 getOnePercentLow() const;
 };

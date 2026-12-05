@@ -29,8 +29,6 @@
 
 #include "../../lib/filesystem/PngStripWriter.h"
 #include "../../lib/int3.h"
-#include "../../lib/CConfigHandler.h"
-#include <limits>
 
 MapViewCache::~MapViewCache()
 {
@@ -240,9 +238,7 @@ void MapViewCache::update(const std::shared_ptr<IMapRendererContext> & context)
 	const int share = std::max(animationRedrawShareMinimum, (animatedTilesDirtyBefore + animationCatchUpFrames - 1) / animationCatchUpFrames);
 
 	// within a burst the share may only grow - the dirty count falls as tiles are drawn
-	animatedTileRedrawBudget = settings["adventure"]["bestnetSynchronizedTerrain"].Bool()
-		? std::numeric_limits<int>::max()
-		: (drainingAnimationBurst ? std::max(animatedTileRedrawBudget, share) : share);
+	animatedTileRedrawBudget = drainingAnimationBurst ? std::max(animatedTileRedrawBudget, share) : share;
 	animatedTilesRedrawn = 0;
 	animatedTilesDirty = 0;
 

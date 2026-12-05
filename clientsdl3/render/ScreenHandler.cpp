@@ -1119,6 +1119,12 @@ bool ScreenHandler::presentHermite()
 	const int top = static_cast<int>(std::lround(bounds.y));
 	const int width = static_cast<int>(std::lround(bounds.x + bounds.w)) - left;
 	const int height = static_cast<int>(std::lround(bounds.y + bounds.h)) - top;
+	// Fractional letterbox boundaries do not map exactly to the cached pixel stripes.
+	// Fall back to normal composition rather than disturb the window coordinate system.
+	if(mode == SDL_LOGICAL_PRESENTATION_DISABLED || logicalW <= 0 || logicalH <= 0 ||
+	   std::abs(bounds.x-left) > 0.01f || std::abs(bounds.y-top) > 0.01f ||
+	   std::abs(bounds.w-width) > 0.01f || std::abs(bounds.h-height) > 0.01f)
+		return false;
 	if(!bestnetHermite.prepare(renderer, screen->w, screen->h, width, height))
 		return false;
 	if(!SDL_SetRenderTarget(renderer, bestnetHermite.sourceFrame()))
@@ -1127,11 +1133,11 @@ bool ScreenHandler::presentHermite()
 	if(ok)
 	{
 		composeFrame();
-		ok = bestnetHermite.draw(renderer, left, top);
+		ok = bestnetHermite.draw(renderer, logicalW, logicalH);
 	}
 	const bool targetRestored = SDL_SetRenderTarget(renderer, nullptr);
-	const bool restored = SDL_SetRenderLogicalPresentation(renderer, logicalW, logicalH, mode);
-	return ok && targetRestored && restored;
+	// SDL stores logical presentation per render target; the window was not modified.
+	return ok && targetRestored;
 }
 
 void ScreenHandler::composeFrame() const

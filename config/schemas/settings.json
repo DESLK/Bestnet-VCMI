@@ -479,7 +479,7 @@
 					"type" : "boolean",
 					"default" : true
 				},
-				"bestnetSynchronizedTerrain" : { "type" : "boolean", "default" : true },
+				"bestnetSynchronizedTerrain" : { "type" : "boolean", "default" : false },
 				"bestnetTerrainFrameMs" : { "type" : "number", "minimum" : 60, "maximum" : 300, "default" : 180 },
 				"terrainAnimation" : {
 					"type" : "boolean",

@@ -13,7 +13,7 @@ class Pass
     int sw = 0, sh = 0, dw = 0, dh = 0;
     std::vector<SDL_Vertex> xMesh, yMesh;
     std::vector<int> xIndices, yIndices;
-    int lastLeft = 0, lastTop = 0;
+    int lastLogicalW = 0, lastLogicalH = 0;
     static void quad(std::vector<SDL_Vertex> & mesh, std::vector<int> & indices, float x0, float y0, float x1, float y1,
                      float u0, float v0, float u1, float v1)
     {
@@ -43,7 +43,7 @@ public:
         frame = horizontal = nullptr;
         sw = sh = dw = dh = 0;
         xMesh.clear(); yMesh.clear(); xIndices.clear(); yIndices.clear();
-        lastLeft = lastTop = 0;
+        lastLogicalW = lastLogicalH = 0;
     }
     bool prepare(SDL_Renderer * r, int sourceW, int sourceH, int destW, int destH)
     {
@@ -69,23 +69,25 @@ public:
         return true;
     }
     SDL_Texture * sourceFrame() const { return frame; }
-    bool draw(SDL_Renderer * r, int left, int top)
+    bool draw(SDL_Renderer * r, int logicalW, int logicalH)
     {
         if(!SDL_SetRenderTarget(r,horizontal)) { SDL_SetRenderTarget(r,nullptr); return false; }
         bool ok = SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED) &&
                   SDL_RenderGeometry(r,frame,xMesh.data(),int(xMesh.size()),xIndices.data(),int(xIndices.size()));
         if(!SDL_SetRenderTarget(r,nullptr)) return false;
         if(!ok) return false;
-        if(!SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED)) return false;
         if(!SDL_SetRenderDrawColor(r,0,0,0,255) || !SDL_RenderClear(r)) return false;
-        if(left != lastLeft || top != lastTop)
+        if(logicalW != lastLogicalW || logicalH != lastLogicalH)
         {
-            for(auto & v : yMesh)
+            // Derive coordinates from the original stripe index, never accumulate rounding.
+            for(int y=0;y<dh;++y)
             {
-                v.position.x += float(left-lastLeft);
-                v.position.y += float(top-lastTop);
+                auto * v = &yMesh[size_t(y)*4];
+                const float y0=float(y)*logicalH/dh, y1=float(y+1)*logicalH/dh;
+                v[0].position={0,y0}; v[1].position={float(logicalW),y0};
+                v[2].position={float(logicalW),y1}; v[3].position={0,y1};
             }
-            lastLeft=left; lastTop=top;
+            lastLogicalW=logicalW; lastLogicalH=logicalH;
         }
         return SDL_RenderGeometry(r,horizontal,yMesh.data(),int(yMesh.size()),yIndices.data(),int(yIndices.size()));
     }

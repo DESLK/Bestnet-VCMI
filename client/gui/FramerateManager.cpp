@@ -67,3 +67,21 @@ ui32 FramerateManager::getFramerate() const
 
 	return std::round(std::chrono::duration<double>(1) / actualFrameTime);
 };
+
+// The overlay reports the existing rolling 60-frame window, including stalls.
+double FramerateManager::getActualFrameMs() const
+{
+	return std::chrono::duration<double, std::milli>(lastFrameTimes[lastFrameIndex]).count();
+}
+
+double FramerateManager::getMaxFrameMs() const
+{
+	return std::chrono::duration<double, std::milli>(*std::max_element(lastFrameTimes.begin(), lastFrameTimes.end())).count();
+}
+
+ui32 FramerateManager::getOnePercentLow() const
+{
+	// ceil(60 * 0.01) == 1: the slowest sample in this short rolling window.
+	const double ms = getMaxFrameMs();
+	return ms > 0 ? static_cast<ui32>(std::round(1000.0/ms)) : 0;
+}
