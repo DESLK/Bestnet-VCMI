@@ -9,6 +9,7 @@
  */
 
 #include "StdInc.h"
+#include "../gui/BestnetAssetTiming.h"
 #include "CDefFile.h"
 
 #include "IImageLoader.h"
@@ -44,6 +45,7 @@ CDefFile::CDefFile(const AnimationPath & Name):
 	data(nullptr),
 	palette(nullptr)
 {
+	BestnetAssetTiming::Scope timing("def-load",Name.getOriginalName());
 	auto loaded = CResourceHandler::get()->load(Name)->readAll();
 	data = std::move(loaded.first);
 	dataSize = loaded.second;

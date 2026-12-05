@@ -17,6 +17,7 @@
 #include <SDL3_mixer/SDL_mixer.h>
 
 class CMusicHandler;
+class CInputStream;
 
 //Class for handling one music file
 class MusicEntry : boost::noncopyable
@@ -77,6 +78,11 @@ private:
 	std::map<std::string, std::vector<AudioPath>> musicsSet;
 	/// stored position, in seconds at which music player should resume playing this track
 	std::map<AudioPath, float> trackPositions;
+	using MusicBytes = std::shared_ptr<const std::vector<ui8>>;
+	std::map<AudioPath, std::pair<MusicBytes, uint64_t>> musicBytes;
+	size_t musicBytesSize=0;
+	uint64_t musicCacheClock=0;
+	std::unique_ptr<CInputStream> openMusicStream(const AudioPath & path);
 
 public:
 	CMusicHandler();

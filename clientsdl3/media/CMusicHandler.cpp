@@ -21,6 +21,8 @@
 #include "lib/CRandomGenerator.h"
 #include "lib/TerrainHandler.h"
 #include "lib/filesystem/Filesystem.h"
+#include <cstring>
+#include <limits>
 #include "lib/GameLibrary.h"
 
 void CMusicHandler::onVolumeChange(const JsonNode & volumeNode)
@@ -263,6 +265,59 @@ MusicEntry::~MusicEntry()
 		MIX_DestroyAudio(music);
 }
 
+
+namespace
+{
+// Independent seek cursor; SDL owns the stream, and the stream owns its bytes.
+class CachedMusicStream final : public CInputStream
+{
+    std::shared_ptr<const std::vector<ui8>> bytes;
+    si64 position=0;
+public:
+    explicit CachedMusicStream(std::shared_ptr<const std::vector<ui8>> data):bytes(std::move(data)){}
+    si64 getSize() override { return static_cast<si64>(bytes->size()); }
+    si64 tell() override { return position; }
+    si64 seek(si64 offset) override { position=std::clamp<si64>(offset,0,getSize()); return position; }
+    si64 skip(si64 delta) override {
+        const auto old=position;
+        seek(position+std::clamp<si64>(delta,-position,getSize()-position));
+        return position-old;
+    }
+    si64 read(ui8 * out,si64 count) override {
+        const auto n=std::clamp<si64>(count,0,getSize()-position);
+        if(n) std::memcpy(out,bytes->data()+position,static_cast<size_t>(n));
+        position+=n;
+        return n;
+    }
+};
+}
+std::unique_ptr<CInputStream> CMusicHandler::openMusicStream(const AudioPath & path)
+{
+    // Called with the existing music-handler mutex held. Never share decoder cursors.
+    constexpr size_t budget=32u*1024u*1024u;
+    constexpr size_t maxTrack=4u*1024u*1024u;
+    auto it=musicBytes.find(path);
+    if(it!=musicBytes.end()) {
+        it->second.second=++musicCacheClock;
+        return std::make_unique<CachedMusicStream>(it->second.first);
+    }
+    auto stream=CResourceHandler::get()->load(path);
+    const auto size=stream->getSize();
+    if(size<=0 || size>static_cast<si64>(maxTrack))
+        return stream;
+    auto bytes=std::make_shared<std::vector<ui8>>(static_cast<size_t>(size));
+    if(stream->read(bytes->data(),size)!=size)
+        return CResourceHandler::get()->load(path);
+    while(musicBytesSize+bytes->size()>budget && !musicBytes.empty()) {
+        auto oldest=std::min_element(musicBytes.begin(),musicBytes.end(),[](const auto & l,const auto & r){return l.second.second<r.second.second;});
+        musicBytesSize-=oldest->second.first->size();
+        musicBytes.erase(oldest);
+    }
+    musicBytesSize+=bytes->size();
+    musicBytes.emplace(path,std::make_pair(MusicBytes(bytes),++musicCacheClock));
+    return std::make_unique<CachedMusicStream>(bytes);
+}
+
 void MusicEntry::load(const AudioPath & musicURI)
 {
 	BestnetAssetTiming::Scope timing("music-load",musicURI.getOriginalName());
@@ -284,7 +339,7 @@ void MusicEntry::load(const AudioPath & musicURI)
 
 	try
 	{
-		std::unique_ptr<CInputStream> stream = CResourceHandler::get()->load(currentName);
+		std::unique_ptr<CInputStream> stream = owner->openMusicStream(currentName);
 
 		if(musicURI.getName() == "BLADEFWCAMPAIGN") // handle defect MP3 file - ffprobe says: Skipping 52 bytes of junk at 0.
 			stream->seek(52);

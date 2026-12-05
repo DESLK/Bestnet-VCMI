@@ -8,6 +8,7 @@
  *
  */
 #include "StdInc.h"
+#include "../gui/BestnetAssetTiming.h"
 #include "CAnimation.h"
 
 #include "../GameEngine.h"
@@ -31,6 +32,7 @@ bool CAnimation::loadFrame(size_t frame, size_t group, bool verbose)
 	if(auto image = getImageImpl(frame, group, false))
 		return true;
 
+	BestnetAssetTiming::Scope timing("animation-frame",name.getOriginalName());
 	std::shared_ptr<IImage> image = ENGINE->renderHandler().loadImage(getImageLocator(frame, group));
 
 	if(image)

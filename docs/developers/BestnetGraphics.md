@@ -98,3 +98,7 @@ Add a separate opt-in HD Fidelity trial preset using existing Verok controls. Ma
 ## BUILD 20 — HOTA Match trial and low-latency comparison
 
 New opt-in HOTA Match preset: saturation 59, master gamma 51, input 1–98, red gamma 50, green gamma 49 and output white 99, blue gamma 49; other controls neutral. Subjective tuning based on nonidentical screenshots, not pixel matching. Preserve all prior presets and shader. Expose existing VSync setting as Low latency presentation checkbox in Verok dialog (restart needed, possible tearing, FPS cap unchanged). Log SDL_RenderPresent failures. Coalesce duplicate queued music requests to the same track/set while a fade is pending, avoiding repeated creation and resetting the fade; no decoded music cache. No changes to lock ownership, texture cache, animation timing or GPU command buffer. Runtime A/B required.
+
+## BUILD 21 — bounded compressed music cache and netpack timing
+
+Cache compressed music bytes in a per-handler 32 MiB LRU, individual files <=4 MiB. Active SDL streams own independent shared byte buffers and seek cursors, so eviction cannot invalidate active playback. Larger tracks stream from original source; decoding remains SDL mixer streaming, not cached PCM. First load is still synchronous and may cost more. Add slow netpack, DEF and animation frame scopes (>=15 ms); netpack timings include intentional animation/dialog waits and do not equal mutex hold duration. No change to lock ownership or shader/presets, no animation speed changes, no texture cache restructuring. Runtime tests required.

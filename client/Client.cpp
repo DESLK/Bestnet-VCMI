@@ -8,6 +8,7 @@
  *
  */
 #include "StdInc.h"
+#include "gui/BestnetAssetTiming.h"
 #include "Global.h"
 #include "Client.h"
 
@@ -334,6 +335,7 @@ void CClient::installNewBattleInterface(std::shared_ptr<CBattleGameInterface> ba
 
 void CClient::handlePack(CPackForClient & pack)
 {
+	BestnetAssetTiming::Scope timing("netpack",typeid(pack).name());
 	ApplyClientNetPackVisitor afterVisitor(*this, gameState());
 	ApplyFirstClientNetPackVisitor beforeVisitor(*this, gameState());
 
