@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #pragma once
 #include "BestnetColorMath.h"
+#include "VerokColorMath.h"
 #include <SDL3/SDL.h>
 
 namespace BestnetColor
 {
 // Work on a private copy only, so palette animation, color keys and source data
 // remain untouched. No frame readback; cost is paid when a GPU texture is built.
-inline SDL_Surface * gradedCopy(SDL_Surface * source)
+inline SDL_Surface * gradedCopy(SDL_Surface * source, int profile)
 {
     if(!source || SDL_GetSurfaceColorspace(source) != SDL_COLORSPACE_SRGB)
         return nullptr;
@@ -26,7 +27,7 @@ inline SDL_Surface * gradedCopy(SDL_Surface * source)
         {
             auto * p = row + size_t(x)*4;
             if(p[3] == 0) continue;
-            const auto v = vivid(p[0],p[1],p[2]);
+            const auto v = profile == 2 ? VerokColor::grade(p[0],p[1],p[2],0.58,0.5) : vivid(p[0],p[1],p[2]);
             p[0]=v[0]; p[1]=v[1]; p[2]=v[2];
         }
     }

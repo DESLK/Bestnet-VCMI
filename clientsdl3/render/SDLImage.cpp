@@ -186,8 +186,9 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 	// version does, since every actual color change goes through SDL_SetPaletteColors()
 	const uint32_t effectivePaletteVersion = effectivePalette ? effectivePalette->version : 0;
 
-	const bool vividRequested = !premultipliedAlpha && settings["video"]["bestnetColorProfile"].String() == "vivid";
-	if(texture && textureGeneration == GpuResources::get().generation() && texturePalette == effectivePalette && texturePaletteVersion == effectivePaletteVersion && textureVividRequested == vividRequested)
+	const auto profile = settings["video"]["bestnetColorProfile"].String();
+	const int colorProfile = premultipliedAlpha ? 0 : profile == "verok" ? 2 : profile == "vivid" ? 1 : 0;
+	if(texture && textureGeneration == GpuResources::get().generation() && texturePalette == effectivePalette && texturePaletteVersion == effectivePaletteVersion && textureColorProfile == colorProfile)
 		return texture;
 
 	dropTexture();
@@ -195,7 +196,7 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 	if(effectivePalette)
 		SDL_SetSurfacePalette(surf, palette);
 
-	SDL_Surface * graded = vividRequested ? BestnetColor::gradedCopy(surf) : nullptr;
+	SDL_Surface * graded = colorProfile ? BestnetColor::gradedCopy(surf, colorProfile) : nullptr;
 	texture = SDL_CreateTextureFromSurface(renderer, graded ? graded : surf);
 	if(graded)
 	{
@@ -203,7 +204,7 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 		if(!texture)
 			texture = SDL_CreateTextureFromSurface(renderer, surf);
 	}
-	textureVividRequested = vividRequested;
+	textureColorProfile = colorProfile;
 
 	if(CSDL_Ext::getPalette(surf))
 		SDL_SetSurfacePalette(surf, originalPalette);

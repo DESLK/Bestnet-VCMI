@@ -53,7 +53,7 @@ class SDLImageShared final : public ISharedImage, public std::enable_shared_from
 	mutable SDL_Palette * texturePalette = nullptr;
 	mutable uint32_t texturePaletteVersion = 0;
 	mutable uint32_t textureGeneration = 0;
-	mutable bool textureVividRequested = false;
+	mutable int textureColorProfile = 0;
 
 	/// Frees the cached texture unless the renderer that owned it is already gone
 	void dropTexture() const;

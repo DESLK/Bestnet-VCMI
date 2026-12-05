@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "../../clientsdl3/render/BestnetColorMath.h"
+#include "../../clientsdl3/render/VerokColorMath.h"
 #include "../../clientsdl3/render/BestnetHermiteMath.h"
 #include <cassert>
 #include <iostream>
@@ -15,6 +16,17 @@ int main()
         assert(v[0]==v[1] && v[1]==v[2]);
         assert(v[0]>=n);
     }
+    // Verok neutral sliders preserve every sampled RGB triplet exactly.
+    for(int r=0;r<=255;r+=5) for(int g=0;g<=255;g+=5) for(int b=0;b<=255;b+=5)
+    {
+        assert((VerokColor::grade(r,g,b)==std::array<uint8_t,3>{uint8_t(r),uint8_t(g),uint8_t(b)}));
+    }
+    assert((VerokColor::grade(0,0,0,0.58,0.5)==std::array<uint8_t,3>{0,0,0}));
+    assert((VerokColor::grade(255,255,255,0.58,0.5)==std::array<uint8_t,3>{255,255,255}));
+    const auto verokGrass=VerokColor::grade(42,66,26,0.58,0.5);
+    assert(verokGrass[1]-verokGrass[2]>40);
+    assert(verokGrass[1]>verokGrass[0] && verokGrass[0]>verokGrass[2]);
+    assert(VerokColor::grade(128,128,128,0.5,0.55)[0]>128);
     const auto grass=vivid(42,66,26);
     assert(grass[1]-grass[2]>40);
     assert(grass[1]>grass[0] && grass[0]>grass[2]);
