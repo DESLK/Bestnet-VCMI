@@ -1097,16 +1097,18 @@ void ScreenHandler::presentScreenTexture()
 	const uint64_t start = SDL_GetTicksNS();
 	const uint64_t frameInterval = bestnetLastPresentNs ? start - bestnetLastPresentNs : 0;
 	bestnetLastPresentNs = start;
+	const bool bypass = settings["video"]["bestnetBypassFinalPass"].Bool();
 	bool native = false;
 #ifdef BESTNET_NATIVE_METAL
-	native = presentMetal();
+	if(!bypass) native = presentMetal();
 #endif
-	const bool hermite = !native && presentHermite();
+	if(bypass) bestnetMetalReason="Diagnostic: final-frame effects bypassed";
+	const bool hermite = !bypass && !native && presentHermite();
 	if(!native && !hermite)
 		composeFrame();
 	const auto profile = settings["video"]["bestnetColorProfile"].String();
 	const bool requested = profile == "verok-metal";
-	bestnetStatus = native ? "Metal GPU" : requested ? "Metal FALLBACK" : profile == "verok" ? "Verok CPU" : profile == "vivid" ? "Vivid CPU" : "Classic";
+	bestnetStatus = bypass ? "Diagnostic direct" : native ? "Metal GPU" : requested ? "Metal FALLBACK" : profile == "verok" ? "Verok CPU" : profile == "vivid" ? "Vivid CPU" : "Classic";
 	if(native ? settings["video"]["bestnetHermite"].Bool() : hermite)
 		bestnetStatus += " / H";
 	const std::string state=bestnetStatus+" | "+bestnetMetalReason+" | "+profile+" | "+SDL_GetRendererName(renderer);

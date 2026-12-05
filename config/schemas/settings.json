@@ -208,6 +208,10 @@
 				"downscalingFilter",
 				"bestnetHermite",
 				"bestnetSkipTransitions",
+				"bestnetBypassAudio",
+				"bestnetNonblockingPoll",
+				"bestnetBypassFinalPass",
+				"bestnetBypassReplay",
 				"bestnetColorProfile",
 				"bestnetVerok",
 				"allowPortrait",
@@ -348,6 +352,10 @@
 					"description" : "Experimental SDL3 GPU asset color grading; classic preserves source colors"
 				},
 				"bestnetSkipTransitions" : { "type" : "boolean", "default" : false },
+				"bestnetBypassAudio" : { "type" : "boolean", "default" : false },
+				"bestnetNonblockingPoll" : { "type" : "boolean", "default" : false },
+				"bestnetBypassFinalPass" : { "type" : "boolean", "default" : false },
+				"bestnetBypassReplay" : { "type" : "boolean", "default" : false },
 				"bestnetHermite" : {
 					"type" : "boolean",
 					"default" : false,

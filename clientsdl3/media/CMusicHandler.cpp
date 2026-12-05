@@ -34,6 +34,7 @@ CMusicHandler::CMusicHandler():
 	listener(settings.listen["general"]["music"])
 {
 	listener(std::bind(&CMusicHandler::onVolumeChange, this, _1));
+	if(!isInitialized()) return;
 
 	auto mp3files = CResourceHandler::get()->getFilteredFiles([](const ResourcePath & id) ->  bool
 	{
@@ -90,6 +91,7 @@ Sint64 CMusicHandler::fadeFrames(int fade_ms) const
 
 void CMusicHandler::loadTerrainMusicThemes()
 {
+	if(!isInitialized()) return;
 	for(const auto & terrain : LIBRARY->terrainTypeHandler->getObjects())
 	{
 		for(const auto & filename : terrain->musicFilename)
@@ -134,6 +136,7 @@ CMusicHandler::~CMusicHandler()
 
 void CMusicHandler::playMusic(const AudioPath & musicURI, bool loop, bool fromStart)
 {
+	if(!isInitialized()) return;
 	std::scoped_lock guard(mutex);
 
 	if((current && current->isPlaying() && current->isTrack(musicURI)) ||
@@ -150,6 +153,7 @@ void CMusicHandler::playMusicFromSet(const std::string & musicSet, const std::st
 
 void CMusicHandler::playMusicFromSet(const std::string & whichSet, bool loop, bool fromStart)
 {
+	if(!isInitialized()) return;
 	std::scoped_lock guard(mutex);
 
 	auto selectedSet = musicsSet.find(whichSet);
@@ -213,6 +217,7 @@ void CMusicHandler::setVolume(ui32 percent)
 
 void CMusicHandler::musicFinishedCallback()
 {
+	if(!isInitialized()) return;
 	std::unique_lock lockGuard(mutex);
 	if(current != nullptr)
 	{

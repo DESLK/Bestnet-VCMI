@@ -438,8 +438,13 @@ void InputHandler::preprocessEvent(const SDL_Event & ev)
 	//preprocessing
 	if(ev.type == SDL_EVENT_MOUSE_MOTION)
 	{
-		std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
-		ENGINE->cursor().cursorMove(ev.motion.x, ev.motion.y);
+		std::unique_lock<std::mutex> interfaceLock(ENGINE->interfaceMutex,std::defer_lock);
+		if(!settings["video"]["bestnetNonblockingPoll"].Bool())
+			interfaceLock.lock();
+		else
+			interfaceLock.try_lock();
+		if(interfaceLock.owns_lock())
+			ENGINE->cursor().cursorMove(ev.motion.x, ev.motion.y);
 	}
 #endif
 
@@ -479,12 +484,32 @@ void InputHandler::preprocessEvent(const SDL_Event & ev)
 void InputHandler::fetchEvents()
 {
 	SDL_Event ev;
-
-	while(SDL_PollEvent(&ev))
+	for(;;)
 	{
+		if(!bestnetDeferredUserEvent.empty())
+		{
+			ev=bestnetDeferredUserEvent.back();
+			bestnetDeferredUserEvent.clear();
+		}
+		else if(!SDL_PollEvent(&ev))
+			break;
+
+		if(ev.type==SDL_EVENT_USER && settings["video"]["bestnetNonblockingPoll"].Bool())
+		{
+			const auto begin=BestnetProfiler::Clock::now();
+			std::unique_lock<std::mutex> lock(ENGINE->interfaceMutex,std::try_to_lock);
+			if(!lock.owns_lock())
+			{
+				bestnetDeferredUserEvent.push_back(ev);
+				break; // preserve the polled event and ordering; retry next loop
+			}
+			handleUserEvent(ev.user);
+			const auto ms=BestnetProfiler::ms(BestnetProfiler::Clock::now()-begin);
+			if(ms>=30.0) logGlobal->info("BESTNET EVENT diagnostic user task=%.2f",ms);
+			continue;
+		}
 		// touch events stay normalized and are left alone
 		InputSourceMouse::convertToRenderCoordinates(ev);
-
 		preprocessEvent(ev);
 	}
 }

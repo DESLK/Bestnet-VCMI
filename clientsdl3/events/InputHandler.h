@@ -55,6 +55,7 @@ struct PowerState {
 class InputHandler
 {
 	std::vector<SDL_Event> eventsQueue;
+	std::vector<SDL_Event> bestnetDeferredUserEvent; // at most one polled event, GUI thread only
 	tbb::concurrent_queue<std::unique_ptr<std::function<void()>>> dispatchedTasks;
 	std::mutex eventsMutex;
 

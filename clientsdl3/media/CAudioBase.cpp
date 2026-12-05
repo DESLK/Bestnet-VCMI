@@ -9,6 +9,7 @@
  */
 #include "StdInc.h"
 #include "CAudioBase.h"
+#include "lib/CConfigHandler.h"
 
 #include <SDL3_mixer/SDL_mixer.h>
 
@@ -20,6 +21,13 @@ CAudioBase::CAudioBase()
 {
 	if(initializationCounter == 0)
 	{
+		if(settings["video"]["bestnetBypassAudio"].Bool())
+		{
+			logGlobal->info("BESTNET AUDIO bypass=1 mixer=not-created");
+			++initializationCounter;
+			return;
+		}
+		logGlobal->info("BESTNET AUDIO bypass=0 mixer=normal");
 		SDL_AudioSpec spec;
 		spec.freq = 44100;
 		spec.format = SDL_AUDIO_S16;

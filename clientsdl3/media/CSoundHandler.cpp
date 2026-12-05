@@ -299,6 +299,7 @@ void CSoundHandler::storeChunk(int channel, MixChunkPtr chunk)
 
 int CSoundHandler::playSound(std::pair<std::unique_ptr<ui8[]>, si64> & data)
 {
+	if(!isInitialized()) return -1;
 	int channel = -1;
 	auto chunk = getSoundChunk(data);
 	if(chunk)
@@ -450,6 +451,7 @@ int CSoundHandler::ambientGetRange() const
 
 void CSoundHandler::ambientUpdateChannels(std::map<AudioPath, int> soundsArg)
 {
+	if(!isInitialized()) return;
 	std::scoped_lock guard(mutex);
 
 	std::vector<AudioPath> stoppedSounds;

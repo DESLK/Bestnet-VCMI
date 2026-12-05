@@ -1255,7 +1255,7 @@ void CServerHandler::visitForClient(CPackForClient & clientPack)
 	}
 
 	// not done in CGameState::apply() - lag compensation applies predictions and rollbacks there
-	if(client)
+	if(client && (!ENGINE || !settings["video"]["bestnetBypassReplay"].Bool()))
 	{
 		BestnetAssetTiming::Scope timing("replay-record",typeid(clientPack).name());
 		client->gameState().replayLog.recordPack(clientPack, client->gameState());

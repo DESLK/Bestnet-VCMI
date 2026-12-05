@@ -678,6 +678,25 @@ static void showVerokGraphics(QWidget * parent)
     skipTransitions->setChecked(settings["video"]["bestnetSkipTransitions"].Bool());
     skipTransitions->setToolTip(QObject::tr("Temporary isolation test. Object fades and teleport transitions are skipped; hero movement, terrain animations and game-state synchronization are preserved. Restart the game after changing."));
     layout->addWidget(skipTransitions);
+    auto * bypassAudio = new QCheckBox(QObject::tr("Diagnostic: bypass sound and music engine"), &dialog);
+    bypassAudio->setChecked(settings["video"]["bestnetBypassAudio"].Bool());
+    bypassAudio->setToolTip(QObject::tr("No SDL3_mixer playback device or game sound/music decoding. Restart required."));
+    layout->addWidget(bypassAudio);
+    auto * nonblockingPoll = new QCheckBox(QObject::tr("Diagnostic: nonblocking input polling"), &dialog);
+    nonblockingPoll->setChecked(settings["video"]["bestnetNonblockingPoll"].Bool());
+    nonblockingPoll->setToolTip(QObject::tr("Defer busy SDL user events in order; skip cosmetic cursor move if mutex busy. Restart required."));
+    layout->addWidget(nonblockingPoll);
+    auto * bypassFinalPass = new QCheckBox(QObject::tr("Diagnostic: bypass final-frame graphics effects"), &dialog);
+    bypassFinalPass->setChecked(settings["video"]["bestnetBypassFinalPass"].Bool());
+    bypassFinalPass->setToolTip(QObject::tr("Skip native color and Hermite final passes; SDL_RenderPresent remains required. Select OpenGL renderer separately to compare backends. Restart required."));
+    layout->addWidget(bypassFinalPass);
+    auto * bypassReplay = new QCheckBox(QObject::tr("Diagnostic: bypass client replay recording"), &dialog);
+    bypassReplay->setChecked(settings["video"]["bestnetBypassReplay"].Bool());
+    bypassReplay->setToolTip(QObject::tr("Use only a disposable test game; replay history will be incomplete. Server recording remains unchanged. Restart required."));
+    layout->addWidget(bypassReplay);
+    auto * allDiagnostics = new QPushButton(QObject::tr("Enable all four isolation tests"), &dialog);
+    layout->addWidget(allDiagnostics);
+    QObject::connect(allDiagnostics,&QPushButton::clicked,&dialog,[=](){ bypassAudio->setChecked(true); nonblockingPoll->setChecked(true); bypassFinalPass->setChecked(true); bypassReplay->setChecked(true); });
     auto * buttons = new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);
     auto * reset = buttons->addButton(QObject::tr("Neutral colors"),QDialogButtonBox::ResetRole);
     auto * recommended = buttons->addButton(QObject::tr("Verok preset"),QDialogButtonBox::ResetRole);
@@ -761,6 +780,10 @@ static void showVerokGraphics(QWidget * parent)
     node["bestnetHermite"].Bool()=hermite->isChecked();
     node["vsync"].Bool()=!lowLatency->isChecked();
     node["bestnetSkipTransitions"].Bool()=skipTransitions->isChecked();
+    node["bestnetBypassAudio"].Bool()=bypassAudio->isChecked();
+    node["bestnetNonblockingPoll"].Bool()=nonblockingPoll->isChecked();
+    node["bestnetBypassFinalPass"].Bool()=bypassFinalPass->isChecked();
+    node["bestnetBypassReplay"].Bool()=bypassReplay->isChecked();
     for(std::size_t i=0;i<values.size();++i)
         node["bestnetVerok"][keys[i]].Integer()=values[i]->value();
     if(hermite->isChecked()) node["upscalingFilter"].String()="none";
