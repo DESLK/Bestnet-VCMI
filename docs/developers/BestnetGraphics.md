@@ -22,3 +22,7 @@ Follow docs/developers/Building_macOS.md and docs/developers/Conan.md, macos-arm
 ## Experimental color comparison
 
 Set video.bestnetColorProfile to "vivid" or "classic" (default). Restart for consistent A/B comparison because already composited layers may retain older colors. The original asset and palette are not changed; texture cache identity includes the requested profile. The input references are 2048x1152 sRGB PNGs, with approximate HSV saturation 84% versus 62% in a grass-area sample. Different hero, map objects, scaling, and layout prevent exact pixel matching. Vivid is a starting point, not measured visual equivalence.
+
+## HeroesGL (Verok) Hermite port
+
+Source: https://github.com/dblblaster/HeroesGL/blob/d47b8a7ca2795809aba0fbf39357ad44c3dceffe/src/glsl/hermite/fragment.glsl (MIT, Copyright 2020 Oleksiy Ryabchun). The original shader is preserved for reference in third_party/heroesgl/hermite.glsl. BestnetHermiteMath.h ports its quintic coordinate remapping into the existing SDL3 separable GPU pass; it is not the Windows DirectDraw wrapper or a direct GLSL runtime. Intermediate texture quantization can differ from the original single pass. Verok's optional color levels are not enabled or ported here; use classic for faithful neutral comparison. Actual HD Mod settings and output remain unverified.

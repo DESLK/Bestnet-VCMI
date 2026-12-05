@@ -5,7 +5,7 @@
 #include <vector>
 namespace BestnetHermite
 {
-// Separable smoothstep remapping of the linear sampler.
+// Separable quintic HeroesGL Hermite remapping of the linear sampler.
 class Pass
 {
     SDL_Texture * frame = nullptr;

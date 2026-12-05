@@ -25,6 +25,9 @@ int main()
         if(g>=b) assert(a[1]>=a[2]);
         if(b>=r) assert(a[2]>=a[0]);
     }
+    // At destination index 2, source 4 / destination 8 gives fractional position .75.
+    // Verok's quintic remapping is .896484375 instead of cubic .84375.
+    assert(std::abs(BestnetHermite::sampleUV(2,4,8) - (0.5+0.896484375)/4.0) < 1e-6);
     for(int x=0;x<128;++x)
     {
         float v=BestnetHermite::sampleUV(x,64,128);
