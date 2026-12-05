@@ -9,6 +9,7 @@
 */
 
 #include "StdInc.h"
+#include "../../client/gui/BestnetProfiler.h"
 #include "InputHandler.h"
 
 #include "NotificationHandler.h"
@@ -276,7 +277,18 @@ void InputHandler::processEvents()
 	std::vector<SDL_Event> eventsToProcess = acquireEvents();
 
 	for(const auto & currentEvent : eventsToProcess)
+	{
+		auto & profile = BestnetProfiler::frame;
+		const bool click = profile.active && (currentEvent.type == SDL_EVENT_MOUSE_BUTTON_DOWN || currentEvent.type == SDL_EVENT_MOUSE_BUTTON_UP);
+		if(!click) { handleCurrentEvent(currentEvent); continue; }
+		const auto start = BestnetProfiler::Clock::now();
+		const auto ticks = SDL_GetTicksNS();
+		if(profile.clicks++ == 0) profile.firstClick=start;
+		if(currentEvent.common.timestamp && ticks >= currentEvent.common.timestamp)
+			profile.queueMs=std::max(profile.queueMs,(ticks-currentEvent.common.timestamp)/1000000.0);
 		handleCurrentEvent(currentEvent);
+		profile.eventMs += BestnetProfiler::ms(BestnetProfiler::Clock::now()-start);
+	}
 
 	gameControllerHandler->handleUpdate();
 	fingerHandler->handleUpdate();

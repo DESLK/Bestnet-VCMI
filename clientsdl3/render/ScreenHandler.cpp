@@ -9,6 +9,7 @@
  */
 
 #include "StdInc.h"
+#include "../../client/gui/BestnetProfiler.h"
 #include "ScreenHandler.h"
 #include "GpuResources.h"
 #include <cmath>
@@ -1080,7 +1081,9 @@ void ScreenHandler::presentScreenTexture()
 	SDL_SetRenderTarget(renderer, nullptr);
 
 	{
-		GpuResources::get().processPendingTextureDestruction();
+		const auto started=BestnetProfiler::Clock::now();
+		const auto count=GpuResources::get().processPendingTextureDestruction();
+		if(BestnetProfiler::frame.active) { BestnetProfiler::frame.destroyed=static_cast<unsigned>(count); BestnetProfiler::frame.destructionMs=BestnetProfiler::ms(BestnetProfiler::Clock::now()-started); }
 	}
 
 	const uint64_t start = SDL_GetTicksNS();

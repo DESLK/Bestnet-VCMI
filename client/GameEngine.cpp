@@ -8,6 +8,7 @@
  *
  */
 #include "StdInc.h"
+#include "gui/BestnetProfiler.h"
 #include "GameEngine.h"
 #include "GameLibrary.h"
 #include "Discord.h"
@@ -133,27 +134,42 @@ void GameEngine::fakeMouseMove()
 		}
 
 		lastFrameRendered = now;
+		BestnetProfiler::begin();
+		const auto start = BestnetProfiler::Clock::now();
 		updateFrame();
+		const auto beforePresent = BestnetProfiler::Clock::now();
 		screenHandlerInstance->presentScreenTexture();
+		const auto done = BestnetProfiler::Clock::now();
+		const auto & p = BestnetProfiler::frame;
+		const double total = BestnetProfiler::ms(done-start);
+		if(p.clicks || total >= 50.0)
+			logGlobal->info("BESTNET PERF clicks=%u queueMax=%.2f clickHandlers=%.2f dispatchToPresent=%.2f total=%.2f lock=%.2f reclaim=%.2f update=%.2f dispatch=%.2f redraw=%.2f finish=%.2f present=%.2f imageHits=%u imageMisses=%u grading=%.2f textureCreate=%.2f canvasUploads=%u canvasUpload=%.2f destroyed=%u destruction=%.2f",
+				p.clicks,p.queueMs,p.eventMs,p.clicks ? BestnetProfiler::ms(done-p.firstClick) : 0.0,total,p.lockMs,p.reclaimMs,p.updateMs,p.dispatchMs,p.redrawMs,p.finishMs,BestnetProfiler::ms(done-beforePresent),p.hits,p.misses,p.gradingMs,p.textureMs,p.uploads,p.uploadMs,p.destroyed,p.destructionMs);
+		BestnetProfiler::end();
 		framerate().framerateDelay(); // holds a constant FPS
 	}
 }
 
 void GameEngine::updateFrame()
 {
+	auto & profile = BestnetProfiler::frame;
+	auto start=BestnetProfiler::Clock::now();
 	std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
-
+	auto mark=[&](double & field){ auto now=BestnetProfiler::Clock::now(); field=BestnetProfiler::ms(now-start); start=now; };
+	mark(profile.lockMs);
 	// under the lock: netpacks load and re-cache the same assets from the network thread
 	renderHandler().reclaimEvictedAssets();
-
+	mark(profile.reclaimMs);
 	engineUser->onUpdate();
-
+	mark(profile.updateMs);
 	handleEvents();
+	mark(profile.dispatchMs);
 
 	// before the redraw, so that a window that was only covered can reclaim its layer
 	screenHandlerInstance->clearReleasedLayers();
 
 	windows().simpleRedraw();
+	mark(profile.redrawMs);
 
 	if (settings["video"]["performanceOverlay"]["show"].Bool())
 		drawPerformanceOverlay();
@@ -162,6 +178,7 @@ void GameEngine::updateFrame()
 
 	windows().onFrameRendered();
 	ENGINE->cursor().update();
+	mark(profile.finishMs);
 }
 
 GameEngine::~GameEngine()
@@ -238,7 +255,14 @@ void GameEngine::drawPerformanceOverlay()
 	else if(powerState.powerState == PowerStateMode::CHARGING)
 		powerSymbol = fontPtr->canRepresentCharacter("🔌") ? "🔌 " : (LIBRARY->generaltexth->translate("vcmi.overlay.charging") + " ");
 
-	std::string fps = std::to_string(framerate().getFramerate())+" FPS | "+std::to_string(static_cast<int>(std::round(framerate().getActualFrameMs())))+" ms | max "+std::to_string(static_cast<int>(std::round(framerate().getMaxFrameMs())))+" ms";
+	static std::string fps;
+	static auto lastRefresh = BestnetProfiler::Clock::time_point{};
+	const auto now = BestnetProfiler::Clock::now();
+	if(fps.empty() || now-lastRefresh >= std::chrono::milliseconds(250))
+	{
+		lastRefresh=now;
+		fps=std::to_string(framerate().getFramerate())+" FPS | "+std::to_string(static_cast<int>(std::round(framerate().getActualFrameMs())))+" ms | max "+std::to_string(static_cast<int>(std::round(framerate().getMaxFrameMs())))+" ms";
+	}
 	std::string time = TextOperations::getFormattedTimeLocal(std::time(nullptr));
 	std::string power = powerState.powerState == PowerStateMode::UNKNOWN ? "" : powerSymbol + std::to_string(powerState.percent) + "%";
 

@@ -8,6 +8,7 @@
  *
  */
 #include "StdInc.h"
+#include "../../client/gui/BestnetProfiler.h"
 #include "SDLImage.h"
 #include "GpuResources.h"
 #include "BestnetColorSurface.h"
@@ -201,14 +202,21 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 		}
 	}
 	if(texture && textureGeneration == GpuResources::get().generation() && texturePalette == effectivePalette && texturePaletteVersion == effectivePaletteVersion && textureColorProfile == colorProfile && textureColorControls == colorControls)
+	{
+		if(BestnetProfiler::frame.active) ++BestnetProfiler::frame.hits;
 		return texture;
+	}
+	if(BestnetProfiler::frame.active) ++BestnetProfiler::frame.misses;
 
 	dropTexture();
 
 	if(effectivePalette)
 		SDL_SetSurfacePalette(surf, palette);
 
+	const auto gradeStart=BestnetProfiler::Clock::now();
 	SDL_Surface * graded = colorProfile ? BestnetColor::gradedCopy(surf, colorProfile, colorControls) : nullptr;
+	const auto uploadStart=BestnetProfiler::Clock::now();
+	if(BestnetProfiler::frame.active) BestnetProfiler::frame.gradingMs += BestnetProfiler::ms(uploadStart-gradeStart);
 	texture = SDL_CreateTextureFromSurface(renderer, graded ? graded : surf);
 	if(graded)
 	{
@@ -216,6 +224,7 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 		if(!texture)
 			texture = SDL_CreateTextureFromSurface(renderer, surf);
 	}
+	if(BestnetProfiler::frame.active) BestnetProfiler::frame.textureMs += BestnetProfiler::ms(BestnetProfiler::Clock::now()-uploadStart);
 	textureColorProfile = colorProfile;
 	textureColorControls = colorControls;
 
