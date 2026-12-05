@@ -608,6 +608,15 @@ static void showVerokGraphics(QWidget * parent)
     auto * hermite = new QCheckBox(QObject::tr("Verok Hermite interpolation"), &dialog);
     hermite->setChecked(settings["video"]["bestnetHermite"].Bool());
     form->addRow(QObject::tr("Scaling"),hermite);
+    auto * syncTerrain = new QCheckBox(QObject::tr("Update terrain and rivers together"), &dialog);
+    syncTerrain->setChecked(settings["adventure"]["bestnetSynchronizedTerrain"].Bool());
+    form->addRow(QObject::tr("Terrain animation"),syncTerrain);
+    auto * terrainMs = new QSpinBox(&dialog);
+    terrainMs->setRange(60,300);
+    terrainMs->setSingleStep(10);
+    terrainMs->setSuffix(" ms");
+    terrainMs->setValue(static_cast<int>(settings["adventure"]["bestnetTerrainFrameMs"].Integer()));
+    form->addRow(QObject::tr("Terrain frame duration"),terrainMs);
     layout->addLayout(form);
 
     static constexpr const char * keys[] = {"saturation", "hue", "inputBlack", "inputWhite", "gamma", "outputBlack", "outputWhite", "redInputBlack", "redInputWhite", "redGamma", "redOutputBlack", "redOutputWhite", "greenInputBlack", "greenInputWhite", "greenGamma", "greenOutputBlack", "greenOutputWhite", "blueInputBlack", "blueInputWhite", "blueGamma", "blueOutputBlack", "blueOutputWhite"};
@@ -672,6 +681,11 @@ static void showVerokGraphics(QWidget * parent)
     });
     layout->addWidget(buttons);
     if(dialog.exec()!=QDialog::Accepted) return;
+    {
+        Settings adventure = settings.write["adventure"];
+        adventure["bestnetSynchronizedTerrain"].Bool()=syncTerrain->isChecked();
+        adventure["bestnetTerrainFrameMs"].Integer()=terrainMs->value();
+    }
     Settings node=settings.write["video"];
     node["bestnetColorProfile"].String()=profile->currentData().toString().toStdString();
     node["bestnetHermite"].Bool()=hermite->isChecked();

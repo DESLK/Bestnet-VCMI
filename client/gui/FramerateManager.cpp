@@ -34,21 +34,20 @@ void FramerateManager::framerateDelay()
 	}
 
 	// compute actual timeElapsed taking into account actual sleep interval
-	// limit it to 100 ms to avoid breaking animation in case of huge lag (e.g. triggered breakpoint)
+	// Clamp simulation time only; retain real elapsed durations for FPS measurement.
 	TimePoint currentTicks = Clock::now();
 	Duration timeElapsed = currentTicks - lastTimePoint;
-	if(timeElapsed > std::chrono::milliseconds(100))
-		timeElapsed = std::chrono::milliseconds(100);
+	const Duration animationElapsed = std::min(timeElapsed, Duration(std::chrono::milliseconds(100)));
 
 	lastTimePoint = currentTicks;
 	lastFrameIndex = (lastFrameIndex + 1) % lastFrameTimes.size();
 	lastFrameTimes[lastFrameIndex] = timeElapsed;
-	elapsedSinceConsumed += timeElapsed;
+	elapsedSinceConsumed += animationElapsed;
 }
 
 ui32 FramerateManager::getElapsedMilliseconds() const
 {
-	return lastFrameTimes[lastFrameIndex] / std::chrono::milliseconds(1);
+	return std::min(lastFrameTimes[lastFrameIndex], Duration(std::chrono::milliseconds(100))) / std::chrono::milliseconds(1);
 }
 
 ui32 FramerateManager::consumeElapsedMilliseconds()
