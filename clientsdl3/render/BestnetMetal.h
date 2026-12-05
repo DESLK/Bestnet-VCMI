@@ -9,6 +9,8 @@ class Pass
 {
     SDL_Texture * source=nullptr, *output=nullptr;
     void * pipeline=nullptr;
+    void * sourceNative=nullptr;
+    void * sourceBuffer=nullptr;
     int sw=0,sh=0,dw=0,dh=0;
     bool failed=false;
 public:

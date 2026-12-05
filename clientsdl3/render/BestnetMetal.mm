@@ -4,6 +4,9 @@
 #include "BestnetMetal.h"
 #import <Metal/Metal.h>
 #import <Foundation/Foundation.h>
+#import <QuartzCore/CAMetalLayer.h>
+#import <CoreVideo/CoreVideo.h>
+#import <IOSurface/IOSurface.h>
 
 namespace BestnetMetal
 {
@@ -52,13 +55,38 @@ fragment float4 bestnet_fragment(V in [[stage_in]],texture2d<float> tex [[textur
     return float4(col,1.0);
 }
 )MSL";
-static id<MTLTexture> native(SDL_Texture * t)
+// SDL 3.4.16 can import an IOSurface-backed CVPixelBuffer into a render
+// target. Create a second Metal view of the same IOSurface for sampling.
+// SDL's target switches commit the preceding encoder on its own Metal queue.
+static SDL_Texture * sharedSource(SDL_Renderer * r,id<MTLDevice> device,int w,int h,void * & nativePtr,void * & bufferPtr)
 {
-    return (__bridge id<MTLTexture>)SDL_GetPointerProperty(SDL_GetTextureProperties(t),SDL_PROP_TEXTURE_METAL_TEXTURE_POINTER,nullptr);
-}
-static bool compatible(id<MTLTexture> t)
-{
-    return t && (t.pixelFormat==MTLPixelFormatBGRA8Unorm || t.pixelFormat==MTLPixelFormatRGBA8Unorm);
+    CVPixelBufferRef buffer=nullptr;
+    NSDictionary * attrs=@{(__bridge NSString*)kCVPixelBufferIOSurfacePropertiesKey:@{},
+                            (__bridge NSString*)kCVPixelBufferMetalCompatibilityKey:@YES};
+    if(CVPixelBufferCreate(kCFAllocatorDefault,w,h,kCVPixelFormatType_32BGRA,
+                           (__bridge CFDictionaryRef)attrs,&buffer)!=kCVReturnSuccess || !buffer)
+        return nullptr;
+    IOSurfaceRef surface=CVPixelBufferGetIOSurface(buffer);
+    if(!surface) { CFRelease(buffer); return nullptr; }
+    MTLTextureDescriptor * desc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
+    desc.usage=MTLTextureUsageShaderRead;
+    id<MTLTexture> tex=[device newTextureWithDescriptor:desc iosurface:surface plane:0];
+    if(!tex) { CFRelease(buffer); return nullptr; }
+    SDL_PropertiesID props=SDL_CreateProperties();
+    if(!props) { CFRelease(buffer); return nullptr; }
+    const bool configured=SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER,SDL_PIXELFORMAT_ARGB8888) &&
+        SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER,SDL_TEXTUREACCESS_TARGET) &&
+        SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,w) &&
+        SDL_SetNumberProperty(props,SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,h) &&
+        SDL_SetPointerProperty(props,SDL_PROP_TEXTURE_CREATE_METAL_PIXELBUFFER_POINTER,buffer);
+    SDL_Texture * result=configured ? SDL_CreateTextureWithProperties(r,props) : nullptr;
+    SDL_DestroyProperties(props);
+    if(!result) { CFRelease(buffer); return nullptr; }
+    if(!SDL_SetTextureBlendMode(result,SDL_BLENDMODE_NONE))
+    { SDL_DestroyTexture(result); CFRelease(buffer); return nullptr; }
+    nativePtr=(__bridge_retained void*)tex;
+    bufferPtr=buffer;
+    return result;
 }
 static SDL_Texture * target(SDL_Renderer * r,int w,int h)
 {
@@ -72,7 +100,9 @@ void Pass::reset()
     if(source) SDL_DestroyTexture(source);
     if(output) SDL_DestroyTexture(output);
     if(pipeline) CFRelease(pipeline);
-    source=output=nullptr; pipeline=nullptr; sw=sh=dw=dh=0; failed=false;
+    if(sourceNative) CFRelease(sourceNative);
+    if(sourceBuffer) CFRelease(sourceBuffer);
+    source=output=nullptr; pipeline=sourceNative=sourceBuffer=nullptr; sw=sh=dw=dh=0; failed=false;
 }
 bool Pass::prepare(SDL_Renderer * r,int w,int h,int ow,int oh)
 {
@@ -80,20 +110,26 @@ bool Pass::prepare(SDL_Renderer * r,int w,int h,int ow,int oh)
     if(source && output && pipeline && sw==w && sh==h && dw==ow && dh==oh) return true;
     reset();
     @autoreleasepool {
-        source=target(r,w,h); output=target(r,ow,oh);
-        if(!source || !output || !compatible(native(source)) || !compatible(native(output)))
-        { reset(); failed=true; SDL_Log("BESTNET METAL: incompatible SDR render targets"); return false; }
-        id<MTLTexture> src=native(source),dst=native(output);
+        // SDL chooses BGRA8Unorm for ARGB8888 in its SDR sRGB renderer.
+        if(SDL_GetNumberProperty(SDL_GetRendererProperties(r),SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,SDL_COLORSPACE_UNKNOWN)!=SDL_COLORSPACE_SRGB)
+        { failed=true; SDL_Log("BESTNET METAL: only SDR sRGB renderer supported"); return false; }
+        CAMetalLayer * layer=(__bridge CAMetalLayer*)SDL_GetRenderMetalLayer(r);
+        id<MTLDevice> device=layer.device;
+        if(!device) { failed=true; SDL_Log("BESTNET METAL: no Metal device"); return false; }
+        source=sharedSource(r,device,w,h,sourceNative,sourceBuffer);
+        output=target(r,ow,oh);
+        if(!source || !output)
+        { reset(); failed=true; SDL_Log("BESTNET METAL: shared target creation failed: %s",SDL_GetError()); return false; }
         NSError * error=nil;
         MTLCompileOptions * opts=[[MTLCompileOptions alloc] init];
         opts.fastMathEnabled=NO;
-        id<MTLLibrary> lib=[src.device newLibraryWithSource:[NSString stringWithUTF8String:shader] options:opts error:&error];
+        id<MTLLibrary> lib=[device newLibraryWithSource:[NSString stringWithUTF8String:shader] options:opts error:&error];
         if(!lib) { SDL_Log("BESTNET METAL: shader compile failed: %s",error.localizedDescription.UTF8String); reset(); failed=true; return false; }
         MTLRenderPipelineDescriptor * desc=[[MTLRenderPipelineDescriptor alloc] init];
         desc.vertexFunction=[lib newFunctionWithName:@"bestnet_vertex"];
         desc.fragmentFunction=[lib newFunctionWithName:@"bestnet_fragment"];
-        desc.colorAttachments[0].pixelFormat=dst.pixelFormat;
-        id<MTLRenderPipelineState> ps=[src.device newRenderPipelineStateWithDescriptor:desc error:&error];
+        desc.colorAttachments[0].pixelFormat=MTLPixelFormatBGRA8Unorm;
+        id<MTLRenderPipelineState> ps=[device newRenderPipelineStateWithDescriptor:desc error:&error];
         if(!ps) { SDL_Log("BESTNET METAL: pipeline failed: %s",error.localizedDescription.UTF8String); reset(); failed=true; return false; }
         pipeline=(__bridge_retained void*)ps; sw=w;sh=h;dw=ow;dh=oh;
         SDL_Log("BESTNET METAL: native final-frame pipeline ready %dx%d -> %dx%d",w,h,ow,oh);
@@ -115,7 +151,7 @@ bool Pass::draw(SDL_Renderer * r,const BestnetColor::Controls & controls,bool he
         [enc setViewport:MTLViewport{0,0,double(dw),double(dh),0,1}];
         [enc setScissorRect:MTLScissorRect{0,0,NSUInteger(dw),NSUInteger(dh)}];
         [enc setCullMode:MTLCullModeNone];
-        [enc setFragmentTexture:native(source) atIndex:0];
+        [enc setFragmentTexture:(__bridge id<MTLTexture>)sourceNative atIndex:0];
         [enc setFragmentBytes:values length:sizeof(values) atIndex:0];
         [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
         // SDL owns the encoder and command buffer. Never end/commit them ourselves.
