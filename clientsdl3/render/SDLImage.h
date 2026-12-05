@@ -10,6 +10,7 @@
 #pragma once
 
 #include "IImage.h"
+#include "BestnetColorControls.h"
 #include "lib/Point.h"
 
 #include <functional>
@@ -54,6 +55,7 @@ class SDLImageShared final : public ISharedImage, public std::enable_shared_from
 	mutable uint32_t texturePaletteVersion = 0;
 	mutable uint32_t textureGeneration = 0;
 	mutable int textureColorProfile = 0;
+	mutable BestnetColor::Controls textureColorControls = BestnetColor::defaults();
 
 	/// Frees the cached texture unless the renderer that owned it is already gone
 	void dropTexture() const;

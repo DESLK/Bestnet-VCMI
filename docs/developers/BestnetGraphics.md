@@ -34,3 +34,7 @@ Source: https://github.com/dblblaster/HeroesGL/blob/d47b8a7ca2795809aba0fbf39357
 ## Hue and Levels algorithm port (experimental branch)
 
 The MIT-derived VerokColorMath.h now includes both hue polynomials and per-channel plus master input levels, gamma and output levels in original shader order. Neutral settings keep the existing asset profile behavior; the new controls are not yet exposed in the application. Invalid ranges use identity input mapping and gamma is bounded to avoid undefined arithmetic. Tests cover neutral RGB, channel permutations and level endpoints. Full-frame shader and visual validation remain outstanding.
+
+## Persistent Verok controls
+
+On this branch `video.bestnetVerok` stores integer-percent saturation, hue, master inputBlack/inputWhite/gamma/outputBlack/outputWhite, and the same five controls prefixed by red, green or blue (for example redGamma). Neutral values are 50 for saturation, hue and gamma, 0 for black, 100 for white. The experimental Verok preset defaults to saturation 58; all other controls are neutral. Restart for consistent rendering; the texture cache also tracks the quantized settings. No graphical panel or final-frame shader yet. Controls apply only to the verok profile and eligible texture uploads.

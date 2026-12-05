@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "../../clientsdl3/render/BestnetColorMath.h"
 #include "../../clientsdl3/render/VerokColorMath.h"
+#include "../../clientsdl3/render/BestnetColorControls.h"
 #include "../../clientsdl3/render/BestnetHermiteMath.h"
 #include <cassert>
 #include <iostream>
@@ -39,6 +40,10 @@ int main()
     adj=VerokColor::Adjustment{};
     adj.rgb[0].outputRight=0.5;
     assert((VerokColor::grade(255,255,255,adj)==std::array<uint8_t,3>{128,255,255}));
+    auto controls=BestnetColor::defaults();
+    assert(BestnetColor::adjustment(controls).saturation==0.58);
+    controls[21]=50;
+    assert(BestnetColor::adjustment(controls).rgb[2].outputRight==0.5);
     const auto grass=vivid(42,66,26);
     assert(grass[1]-grass[2]>40);
     assert(grass[1]>grass[0] && grass[0]>grass[2]);

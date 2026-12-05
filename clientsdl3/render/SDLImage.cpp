@@ -188,7 +188,19 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 
 	const auto profile = settings["video"]["bestnetColorProfile"].String();
 	const int colorProfile = premultipliedAlpha ? 0 : profile == "verok" ? 2 : profile == "vivid" ? 1 : 0;
-	if(texture && textureGeneration == GpuResources::get().generation() && texturePalette == effectivePalette && texturePaletteVersion == effectivePaletteVersion && textureColorProfile == colorProfile)
+	auto colorControls = BestnetColor::defaults();
+	if(colorProfile == 2)
+	{
+		static constexpr const char * keys[] = {"saturation", "hue", "inputBlack", "inputWhite", "gamma", "outputBlack", "outputWhite", "redInputBlack", "redInputWhite", "redGamma", "redOutputBlack", "redOutputWhite", "greenInputBlack", "greenInputWhite", "greenGamma", "greenOutputBlack", "greenOutputWhite", "blueInputBlack", "blueInputWhite", "blueGamma", "blueOutputBlack", "blueOutputWhite"};
+		const auto & controls = settings["video"]["bestnetVerok"];
+		for(std::size_t i=0;i<colorControls.size();++i)
+		{
+			const double value = controls[keys[i]].Float();
+			if(std::isfinite(value))
+				colorControls[i] = static_cast<int>(std::lround(std::clamp(value,0.0,100.0)));
+		}
+	}
+	if(texture && textureGeneration == GpuResources::get().generation() && texturePalette == effectivePalette && texturePaletteVersion == effectivePaletteVersion && textureColorProfile == colorProfile && textureColorControls == colorControls)
 		return texture;
 
 	dropTexture();
@@ -196,7 +208,7 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 	if(effectivePalette)
 		SDL_SetSurfacePalette(surf, palette);
 
-	SDL_Surface * graded = colorProfile ? BestnetColor::gradedCopy(surf, colorProfile) : nullptr;
+	SDL_Surface * graded = colorProfile ? BestnetColor::gradedCopy(surf, colorProfile, colorControls) : nullptr;
 	texture = SDL_CreateTextureFromSurface(renderer, graded ? graded : surf);
 	if(graded)
 	{
@@ -205,6 +217,7 @@ SDL_Texture * SDLImageShared::getTexture(SDL_Palette * palette) const
 			texture = SDL_CreateTextureFromSurface(renderer, surf);
 	}
 	textureColorProfile = colorProfile;
+	textureColorControls = colorControls;
 
 	if(CSDL_Ext::getPalette(surf))
 		SDL_SetSurfacePalette(surf, originalPalette);
