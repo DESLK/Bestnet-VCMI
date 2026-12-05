@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - bestnet/graphics-0.3
+      - bestnet/verok-levels
   workflow_dispatch:
 permissions:
   contents: read
