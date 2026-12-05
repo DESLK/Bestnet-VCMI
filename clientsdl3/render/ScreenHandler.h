@@ -14,6 +14,9 @@
 #include "lib/Point.h"
 #include "IScreenHandler.h"
 #include "BestnetHermite.h"
+#ifdef BESTNET_NATIVE_METAL
+#include "BestnetMetal.h"
+#endif
 
 struct SDL_Texture;
 struct SDL_Window;
@@ -41,6 +44,10 @@ class ScreenHandler final : public IScreenHandler
 	SDL_Window * mainWindow = nullptr;
 	SDL_Texture * screenTexture = nullptr;
 	BestnetHermite::Pass bestnetHermite;
+#ifdef BESTNET_NATIVE_METAL
+	BestnetMetal::Pass bestnetMetal;
+	bool presentMetal();
+#endif
 	uint64_t bestnetLastPresentNs = 0;
 	uint64_t bestnetLastLagLogNs = 0;
 	bool presentHermite();

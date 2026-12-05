@@ -342,7 +342,7 @@
 				},
 				"bestnetColorProfile" : {
 					"type" : "string",
-					"enum" : [ "classic", "vivid", "verok" ],
+					"enum" : [ "classic", "vivid", "verok", "verok-metal" ],
 					"default" : "classic",
 					"description" : "Experimental SDL3 GPU asset color grading; classic preserves source colors"
 				},

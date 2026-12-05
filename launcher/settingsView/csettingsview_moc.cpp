@@ -621,7 +621,10 @@ static void showVerokGraphics(QWidget * parent)
     auto * profile = new QComboBox(&dialog);
     profile->addItem(QObject::tr("Classic — original colors"),"classic");
     profile->addItem(QObject::tr("Vivid — Bestnet"),"vivid");
-    profile->addItem(QObject::tr("Verok — custom levels"),"verok");
+    profile->addItem(QObject::tr("Verok — custom levels (CPU)"),"verok");
+#ifdef Q_OS_MACOS
+    profile->addItem(QObject::tr("Verok — native Metal (experimental)"),"verok-metal");
+#endif
     profile->setCurrentIndex(std::max(0,profile->findData(QString::fromStdString(settings["video"]["bestnetColorProfile"].String()))));
     form->addRow(QObject::tr("Color profile"),profile);
     auto * hermite = new QCheckBox(QObject::tr("Verok Hermite interpolation"), &dialog);
@@ -664,8 +667,8 @@ static void showVerokGraphics(QWidget * parent)
         }
         tabs->addTab(page,tabNames[tab]);
     }
-    tabs->setEnabled(profile->currentData().toString()=="verok");
-    QObject::connect(profile,qOverload<int>(&QComboBox::currentIndexChanged),tabs,[=](int){tabs->setEnabled(profile->currentData().toString()=="verok");});
+    tabs->setEnabled(profile->currentData().toString().startsWith("verok"));
+    QObject::connect(profile,qOverload<int>(&QComboBox::currentIndexChanged),tabs,[=](int){tabs->setEnabled(profile->currentData().toString().startsWith("verok"));});
     layout->addWidget(tabs,1);
     auto * buttons = new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);
     auto * reset = buttons->addButton(QObject::tr("Neutral colors"),QDialogButtonBox::ResetRole);
@@ -680,7 +683,7 @@ static void showVerokGraphics(QWidget * parent)
     });
     QObject::connect(buttons,&QDialogButtonBox::rejected,&dialog,&QDialog::reject);
     QObject::connect(buttons,&QDialogButtonBox::accepted,&dialog,[&](){
-        if(profile->currentData().toString()=="verok")
+        if(profile->currentData().toString().startsWith("verok"))
             for(int offset : {2,7,12,17})
                 if(values[offset]->value()>=values[offset+1]->value())
                 {

@@ -787,6 +787,9 @@ std::string ScreenHandler::getPreferredRenderingDriver() const
 void ScreenHandler::destroyScreenBuffers()
 {
 	bestnetHermite.reset();
+#ifdef BESTNET_NATIVE_METAL
+	bestnetMetal.reset();
+#endif
 	if(nullptr != screen)
 	{
 		SDL_DestroySurface(screen);
@@ -1089,7 +1092,11 @@ void ScreenHandler::presentScreenTexture()
 	const uint64_t start = SDL_GetTicksNS();
 	const uint64_t frameInterval = bestnetLastPresentNs ? start - bestnetLastPresentNs : 0;
 	bestnetLastPresentNs = start;
-	const bool hermite = presentHermite();
+	bool native = false;
+#ifdef BESTNET_NATIVE_METAL
+	native = presentMetal();
+#endif
+	const bool hermite = native || presentHermite();
 	if(!hermite)
 		composeFrame();
 	const uint64_t composed = SDL_GetTicksNS();
@@ -1106,6 +1113,30 @@ void ScreenHandler::presentScreenTexture()
 			hermite ? "active" : "inactive");
 	}
 }
+
+#ifdef BESTNET_NATIVE_METAL
+bool ScreenHandler::presentMetal()
+{
+    if(!screen || !isGpuRenderingEnabled() || settings["video"]["bestnetColorProfile"].String()!="verok-metal") return false;
+    auto * r=GpuResources::get().renderer();
+    if(std::string(SDL_GetRendererName(r))!="metal") return false;
+    SDL_FRect bounds{};
+    if(!SDL_GetRenderLogicalPresentationRect(r,&bounds)) return false;
+    const int w=int(std::lround(bounds.w)),h=int(std::lround(bounds.h));
+    if(!bestnetMetal.prepare(r,screen->w,screen->h,w,h)) return false;
+    if(!SDL_SetRenderTarget(r,bestnetMetal.frame())) return false;
+    if(!SDL_SetRenderLogicalPresentation(r,0,0,SDL_LOGICAL_PRESENTATION_DISABLED))
+    { SDL_SetRenderTarget(r,nullptr); return false; }
+    composeFrame();
+    auto controls=BestnetColor::defaults();
+    static constexpr const char * keys[]={"saturation","hue","inputBlack","inputWhite","gamma","outputBlack","outputWhite","redInputBlack","redInputWhite","redGamma","redOutputBlack","redOutputWhite","greenInputBlack","greenInputWhite","greenGamma","greenOutputBlack","greenOutputWhite","blueInputBlack","blueInputWhite","blueGamma","blueOutputBlack","blueOutputWhite"};
+    for(unsigned i=0;i<controls.size();++i)
+        controls[i]=int(std::clamp(settings["video"]["bestnetVerok"][keys[i]].Float(),0.0,100.0));
+    const bool ok=bestnetMetal.draw(r,controls,settings["video"]["bestnetHermite"].Bool());
+    SDL_SetRenderTarget(r,nullptr);
+    return ok;
+}
+#endif
 
 bool ScreenHandler::presentHermite()
 {
