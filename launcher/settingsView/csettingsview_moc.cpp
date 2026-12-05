@@ -670,12 +670,29 @@ static void showVerokGraphics(QWidget * parent)
     tabs->setEnabled(profile->currentData().toString().startsWith("verok"));
     QObject::connect(profile,qOverload<int>(&QComboBox::currentIndexChanged),tabs,[=](int){tabs->setEnabled(profile->currentData().toString().startsWith("verok"));});
     layout->addWidget(tabs,1);
+    auto * lowLatency = new QCheckBox(QObject::tr("Low latency presentation (VSync off; restart required)"), &dialog);
+    lowLatency->setChecked(!settings["video"]["vsync"].Bool());
+    lowLatency->setToolTip(QObject::tr("Experimental A/B test for presentation stalls. May cause tearing. The existing FPS limit remains unchanged."));
+    layout->addWidget(lowLatency);
     auto * buttons = new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel,&dialog);
     auto * reset = buttons->addButton(QObject::tr("Neutral colors"),QDialogButtonBox::ResetRole);
     auto * recommended = buttons->addButton(QObject::tr("Verok preset"),QDialogButtonBox::ResetRole);
     auto * hd = buttons->addButton(QObject::tr("HD Color (trial)"),QDialogButtonBox::ResetRole);
     auto * balanced = buttons->addButton(QObject::tr("HD Balanced"),QDialogButtonBox::ResetRole);
     auto * reference = buttons->addButton(QObject::tr("HD Reference (trial)"),QDialogButtonBox::ResetRole);
+    auto * match = new QPushButton(QObject::tr("HOTA Match (trial)"),&dialog);
+    match->setToolTip(QObject::tr("Restrained RGB calibration; compare with HD Fidelity."));
+    layout->addWidget(match);
+    QObject::connect(match,&QPushButton::clicked,&dialog,[=](){
+        const int metal=profile->findData("verok-metal");
+        profile->setCurrentIndex(metal>=0 ? metal : 2);
+        hermite->setChecked(true);
+        for(std::size_t k=0;k<values.size();++k) values[k]->setValue(defaults[k]);
+        values[0]->setValue(59); values[4]->setValue(51);
+        values[2]->setValue(1); values[3]->setValue(98);
+        values[9]->setValue(50); values[14]->setValue(49);
+        values[16]->setValue(99); values[19]->setValue(49);
+    });
     auto * fidelity = new QPushButton(QObject::tr("HD Fidelity (trial)"),&dialog);
     fidelity->setToolTip(QObject::tr("Experimental RGB calibration based on HD Reference; existing presets are unchanged."));
     layout->addWidget(fidelity);
@@ -738,6 +755,7 @@ static void showVerokGraphics(QWidget * parent)
     Settings node=settings.write["video"];
     node["bestnetColorProfile"].String()=profile->currentData().toString().toStdString();
     node["bestnetHermite"].Bool()=hermite->isChecked();
+    node["vsync"].Bool()=!lowLatency->isChecked();
     for(std::size_t i=0;i<values.size();++i)
         node["bestnetVerok"][keys[i]].Integer()=values[i]->value();
     if(hermite->isChecked()) node["upscalingFilter"].String()="none";

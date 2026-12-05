@@ -134,7 +134,8 @@ void CMusicHandler::playMusic(const AudioPath & musicURI, bool loop, bool fromSt
 {
 	std::scoped_lock guard(mutex);
 
-	if(current && current->isPlaying() && current->isTrack(musicURI))
+	if((current && current->isPlaying() && current->isTrack(musicURI)) ||
+	   (next && next->isTrack(musicURI)))
 		return;
 
 	queueNext(this, "", musicURI, loop, fromStart);
@@ -156,7 +157,8 @@ void CMusicHandler::playMusicFromSet(const std::string & whichSet, bool loop, bo
 		return;
 	}
 
-	if(current && current->isPlaying() && current->isSet(whichSet))
+	if((current && current->isPlaying() && current->isSet(whichSet)) ||
+	   (next && next->isSet(whichSet)))
 		return;
 
 	// in this mode - play random track from set
