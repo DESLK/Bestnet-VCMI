@@ -1,0 +1,95 @@
+name: Upstream VCMI reference macOS ARM
+on:
+  push:
+    branches:
+      - bestnet/reference-upstream
+  workflow_dispatch:
+    inputs:
+      package_dmg:
+        description: Create DMG after compilation
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: bestnet-reference-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  mac-arm:
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.bestnet-ccache
+      CONAN_HOME: ${{ github.workspace }}/.bestnet-conan
+      PRESET: macos-arm-conan-ninja-release
+      BUILD_DIR: ${{ github.workspace }}/out/build/macos-arm-conan-ninja-release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Verify native ARM runner
+        run: test "$(uname -m)" = arm64
+      - name: Prepare macOS toolchain
+        run: source CI/before_install/macos.sh
+      - name: Install build tools
+        run: |
+          brew list ccache >/dev/null 2>&1 || brew install ccache
+          pipx install conan
+          ccache --set-config=max_size=3G
+          ccache --set-config=compiler_check=content
+          ccache --zero-stats
+      - name: Cache Conan dependencies
+        id: conan-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.CONAN_HOME }}
+          key: bestnet-conan-arm64-${{ hashFiles('CI/install_conan_dependencies.sh', 'conanfile.py', 'dependencies/conanfile.py', 'dependencies/conan_profiles/**', 'dependencies/.git') }}
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: bestnet-ccache-arm64-sdl3-v1-${{ github.sha }}
+          restore-keys: |
+            bestnet-ccache-arm64-sdl3-v1-
+      - name: Install upstream pinned dependencies
+        run: |
+          if [[ "${{ steps.conan-cache.outputs.cache-hit }}" != "true" ]]; then
+            source CI/install_conan_dependencies.sh dependencies-mac-arm
+          fi
+          conan profile detect --force
+          conan install . --output-folder=conan-generated --build=never \
+            --profile=dependencies/conan_profiles/macos-arm \
+            --profile=dependencies/conan_profiles/base/apple-system \
+            --conf="tools.cmake.cmaketoolchain:generator=Ninja"
+      - name: Set reference package metadata
+        run: |
+          echo 'VCMI_PACKAGE_FILE_NAME=VCMI-Upstream-d7a74c2-arm64-reference' >> "$GITHUB_ENV"
+          echo 'VCMI_PACKAGE_BUILD=d7a74c2' >> "$GITHUB_ENV"
+          echo 'VCMI_PACKAGE_NAME_SUFFIX=(upstream reference)' >> "$GITHUB_ENV"
+          echo 'VCMI_PACKAGE_GOLDMASTER=OFF' >> "$GITHUB_ENV"
+          echo 'VCMI_PACKAGE_UPDATE_CHANNEL=none' >> "$GITHUB_ENV"
+      - name: Configure SDL3
+        run: cmake --preset "$PRESET" -DENABLE_SDL3=ON -DENABLE_CCACHE=ON
+      - name: Build
+        run: cmake --build --preset "$PRESET" --parallel "$(sysctl -n hw.logicalcpu)"
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
+      - name: Save compiler cache
+        if: success()
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: bestnet-ccache-arm64-sdl3-v1-${{ github.sha }}
+      - name: Package test DMG
+        if: github.event_name != 'workflow_dispatch' || inputs.package_dmg
+        run: |
+          cd "$BUILD_DIR"
+          cpack -C Release
+      - name: Upload experimental DMG
+        if: github.event_name != 'workflow_dispatch' || inputs.package_dmg
+        uses: actions/upload-artifact@v7
+        with:
+          name: Upstream-VCMI-d7a74c2-SDL3-arm64-reference
+          path: ${{ env.BUILD_DIR }}/*.dmg
+          if-no-files-found: error
