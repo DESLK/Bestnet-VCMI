@@ -80,14 +80,13 @@ void GpuResources::destroyTextureDeferred(SDL_Texture * texture)
 
 size_t GpuResources::processPendingTextureDestruction()
 {
-	std::lock_guard lock(pendingTextureMutex);
-
-	const size_t destroyed = pendingTextureDestruction.size();
-
-	for(SDL_Texture * texture : pendingTextureDestruction)
+	decltype(pendingTextureDestruction) batch;
+	{
+		std::lock_guard lock(pendingTextureMutex);
+		batch.swap(pendingTextureDestruction);
+	}
+	// Driver destruction can block: do not hold the producer mutex across it.
+	for(SDL_Texture * texture : batch)
 		SDL_DestroyTexture(texture);
-
-	pendingTextureDestruction.clear();
-
-	return destroyed;
+	return batch.size();
 }

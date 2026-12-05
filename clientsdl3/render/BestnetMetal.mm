@@ -22,7 +22,7 @@ vertex V bestnet_vertex(uint i [[vertex_id]])
 float bestnetApplyLevels(float x,float lo,float hi,float g,float a,float b)
 {
     x=clamp(hi>lo?(x-lo)/(hi-lo):x,0.0,1.0);
-    return clamp(pow(x,1.0/pow(2.0*max(g,0.01),3.32))*(b-a)+a,0.0,1.0);
+    return clamp((g==1.0 ? x : pow(x,g))*(b-a)+a,0.0,1.0);
 }
 fragment float4 bestnet_fragment(V in [[stage_in]],texture2d<float> tex [[texture(0)]],constant float * c [[buffer(0)]])
 {
@@ -148,6 +148,8 @@ bool Pass::draw(SDL_Renderer * r,const BestnetColor::Controls & controls,bool he
         if(!enc) { SDL_SetRenderTarget(r,nullptr); return false; }
         float values[23];
         for(unsigned i=0;i<22;++i) values[i]=std::clamp(controls[i],0,100)/100.0f;
+        for(unsigned i : {4u,9u,14u,19u})
+            values[i]=1.0f/std::pow(2.0f*std::max(values[i],0.01f),3.32f);
         values[22]=hermite?1.0f:0.0f;
         [enc setRenderPipelineState:(__bridge id<MTLRenderPipelineState>)pipeline];
         [enc setViewport:MTLViewport{0,0,double(dw),double(dh),0,1}];

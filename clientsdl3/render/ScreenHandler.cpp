@@ -479,7 +479,12 @@ void ScreenHandler::initializeWindow()
 		handleFatalError(message, true);
 	}
 
-	SDL_SetRenderVSync(GpuResources::get().renderer(), settings["video"]["vsync"].Bool() ? 1 : SDL_RENDERER_VSYNC_DISABLED);
+	auto * rendererForSync=GpuResources::get().renderer();
+	const int requestedSync=settings["video"]["vsync"].Bool() ? 1 : SDL_RENDERER_VSYNC_DISABLED;
+	const bool syncApplied=SDL_SetRenderVSync(rendererForSync,requestedSync);
+	int effectiveSync=0;
+	const bool syncKnown=SDL_GetRenderVSync(rendererForSync,&effectiveSync);
+	logGlobal->info("BESTNET METAL vsyncRequested=%d applied=%d effective=%d known=%d targetFPS=%d",requestedSync,int(syncApplied),effectiveSync,int(syncKnown),int(settings["video"]["targetfps"].Integer()));
 
 	selectUpscalingFilter();
 	selectDownscalingFilter();
