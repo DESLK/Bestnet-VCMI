@@ -2,7 +2,7 @@ name: Bestnet Graphics macOS ARM validation
 on:
   push:
     branches:
-      - bestnet/clean-engine
+      - bestnet/hota-calibration
   workflow_dispatch:
     inputs:
       package_dmg:
@@ -93,6 +93,6 @@ jobs:
         if: github.event_name != 'workflow_dispatch' || inputs.package_dmg
         uses: actions/upload-artifact@v7
         with:
-          name: Bestnet-VCMI-clean-engine-arm64
+          name: Bestnet-VCMI-hota-calibration-arm64
           path: ${{ env.BUILD_DIR }}/*.dmg
           if-no-files-found: error

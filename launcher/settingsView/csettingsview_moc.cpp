@@ -23,6 +23,7 @@
 #include <QDesktopServices>
 #include <QFileInfo>
 #include <QGuiApplication>
+#include <QClipboard>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -670,6 +671,60 @@ static void showVerokGraphics(QWidget * parent)
         values[2]->setValue(1); values[3]->setValue(98);
         values[9]->setValue(50); values[14]->setValue(49);
         values[16]->setValue(99); values[19]->setValue(49);
+    });
+    // Optional calibration variants: only change dialog values, never runtime rendering code.
+    const std::array<int,22> openedValues=[&](){
+        std::array<int,22> result{};
+        for(std::size_t k=0;k<values.size();++k) result[k]=values[k]->value();
+        return result;
+    }();
+    const int openedProfile=profile->currentIndex();
+    const bool openedHermite=hermite->isChecked();
+    auto * calibration = new QHBoxLayout;
+    auto * variant = new QComboBox(&dialog);
+    variant->addItem(QObject::tr("HOTA Match – original"),0);
+    variant->addItem(QObject::tr("HOTA Match – softer contrast"),1);
+    variant->addItem(QObject::tr("HOTA Match – cooler greens"),2);
+    auto * applyVariant = new QPushButton(QObject::tr("Apply trial"),&dialog);
+    calibration->addWidget(variant,1);
+    calibration->addWidget(applyVariant);
+    layout->addLayout(calibration);
+    QObject::connect(applyVariant,&QPushButton::clicked,&dialog,[=](){
+        match->click();
+        switch(variant->currentData().toInt())
+        {
+        case 1:
+            values[0]->setValue(58);
+            values[2]->setValue(0);
+            values[3]->setValue(100);
+            values[4]->setValue(50);
+            break;
+        case 2:
+            values[14]->setValue(48);
+            values[19]->setValue(50);
+            values[16]->setValue(98);
+            break;
+        default: break;
+        }
+    });
+    auto * toolsRow = new QHBoxLayout;
+    auto * restoreOpened = new QPushButton(QObject::tr("Restore opened settings"),&dialog);
+    auto * copyValues = new QPushButton(QObject::tr("Copy calibration values"),&dialog);
+    toolsRow->addWidget(restoreOpened);
+    toolsRow->addWidget(copyValues);
+    layout->addLayout(toolsRow);
+    QObject::connect(restoreOpened,&QPushButton::clicked,&dialog,[=](){
+        profile->setCurrentIndex(openedProfile);
+        hermite->setChecked(openedHermite);
+        for(std::size_t k=0;k<values.size();++k) values[k]->setValue(openedValues[k]);
+    });
+    QObject::connect(copyValues,&QPushButton::clicked,&dialog,[=](){
+        QStringList result;
+        result << QString("profile=%1").arg(profile->currentData().toString());
+        result << QString("hermite=%1").arg(hermite->isChecked() ? "on" : "off");
+        for(std::size_t k=0;k<values.size();++k)
+            result << QString("%1=%2").arg(QString::fromLatin1(keys[k])).arg(values[k]->value());
+        QGuiApplication::clipboard()->setText(result.join("\n"));
     });
     auto * fidelity = new QPushButton(QObject::tr("HD Fidelity (trial)"),&dialog);
     fidelity->setToolTip(QObject::tr("Experimental RGB calibration based on HD Reference; existing presets are unchanged."));
