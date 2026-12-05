@@ -676,6 +676,22 @@ static void showVerokGraphics(QWidget * parent)
     auto * hd = buttons->addButton(QObject::tr("HD Color (trial)"),QDialogButtonBox::ResetRole);
     auto * balanced = buttons->addButton(QObject::tr("HD Balanced"),QDialogButtonBox::ResetRole);
     auto * reference = buttons->addButton(QObject::tr("HD Reference (trial)"),QDialogButtonBox::ResetRole);
+    auto * fidelity = new QPushButton(QObject::tr("HD Fidelity (trial)"),&dialog);
+    fidelity->setToolTip(QObject::tr("Experimental RGB calibration based on HD Reference; existing presets are unchanged."));
+    layout->addWidget(fidelity);
+    QObject::connect(fidelity,&QPushButton::clicked,&dialog,[=](){
+        const int metal=profile->findData("verok-metal");
+        profile->setCurrentIndex(metal>=0 ? metal : 2);
+        hermite->setChecked(true);
+        for(std::size_t k=0;k<values.size();++k) values[k]->setValue(defaults[k]);
+        // Reduce global saturation slightly, preserve shadow detail and tune RGB midtones.
+        values[0]->setValue(60); values[4]->setValue(51);
+        values[2]->setValue(1); values[3]->setValue(98);
+        values[9]->setValue(51);  // warmer red midtones
+        values[14]->setValue(49); // restrained green midtones
+        values[19]->setValue(50); // retain neutral blue midtones
+        values[17]->setValue(1);  // slightly deeper blue shadows
+    });
     QObject::connect(reference,&QPushButton::clicked,&dialog,[=](){
         const int metal=profile->findData("verok-metal");
         profile->setCurrentIndex(metal>=0 ? metal : 2);
