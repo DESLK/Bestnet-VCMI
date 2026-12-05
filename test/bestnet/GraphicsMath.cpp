@@ -63,5 +63,18 @@ int main()
         assert(v>=0 && v<=1);
         if(x) assert(v>=BestnetHermite::sampleUV(x-1,64,128));
     }
+    // Compare optimized path byte-for-byte against the original grading function.
+    for(int preset=0;preset<5;++preset)
+    {
+        auto c=BestnetColor::defaults();
+        if(preset==1) c[0]=50;
+        if(preset==2) { c[1]=23; c[4]=67; c[9]=31; }
+        if(preset==3) { c[2]=15; c[3]=90; c[6]=87; c[15]=11; }
+        if(preset==4) { c[1]=82; c[4]=0; c[19]=99; c[7]=30; c[8]=30; }
+        const auto a=BestnetColor::adjustment(c);
+        const VerokColor::PreparedAdjustment fast(a);
+        for(int r=0;r<=255;r+=5) for(int g=0;g<=255;g+=5) for(int b=0;b<=255;b+=5)
+            assert(fast.grade(r,g,b)==VerokColor::grade(r,g,b,a));
+    }
     std::cout << "Bestnet color and Hermite mathematical checks passed\n";
 }
