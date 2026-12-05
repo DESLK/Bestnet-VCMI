@@ -339,14 +339,21 @@ void CClient::handlePack(CPackForClient & pack)
 	ApplyClientNetPackVisitor afterVisitor(*this, gameState());
 	ApplyFirstClientNetPackVisitor beforeVisitor(*this, gameState());
 
-	pack.visit(beforeVisitor);
+	{
+		BestnetAssetTiming::Scope phase("netpack-before",typeid(pack).name());
+		pack.visit(beforeVisitor);
+	}
 	logNetwork->trace("\tMade first apply on cl: %s", typeid(pack).name());
 	{
+		BestnetAssetTiming::Scope phase("netpack-state",typeid(pack).name());
 		std::unique_lock lock(CGameState::mutex);
 		gameState().apply(pack);
 	}
 	logNetwork->trace("\tApplied on gs: %s", typeid(pack).name());
-	pack.visit(afterVisitor);
+	{
+		BestnetAssetTiming::Scope phase("netpack-after",typeid(pack).name());
+		pack.visit(afterVisitor);
+	}
 	logNetwork->trace("\tMade second apply on cl: %s", typeid(pack).name());
 }
 

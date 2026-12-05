@@ -8,6 +8,7 @@
  *
  */
 #include "StdInc.h"
+#include "gui/BestnetAssetTiming.h"
 #include "CServerHandler.h"
 
 #include "CPlayerInterface.h"
@@ -1108,7 +1109,10 @@ void CServerHandler::onPacketReceived(const std::shared_ptr<INetworkConnection> 
 	if(getState() == EClientState::DISCONNECTING)
 		return;
 
-	auto pack = logicConnection->retrievePack(message);
+	auto pack = [&](){
+		BestnetAssetTiming::Scope timing("packet-decode","incoming");
+		return logicConnection->retrievePack(message);
+	}();
 	ServerHandlerCPackVisitor visitor(*this);
 	pack->visit(visitor);
 }
@@ -1252,7 +1256,10 @@ void CServerHandler::visitForClient(CPackForClient & clientPack)
 
 	// not done in CGameState::apply() - lag compensation applies predictions and rollbacks there
 	if(client)
+	{
+		BestnetAssetTiming::Scope timing("replay-record",typeid(clientPack).name());
 		client->gameState().replayLog.recordPack(clientPack, client->gameState());
+	}
 
 	if (networkLagCompensator && networkLagCompensator->verifyReply(clientPack))
 		return;

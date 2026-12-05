@@ -131,7 +131,7 @@ void GameEngine::fakeMouseMove()
 		// network thread needs to produce the next one. The time bound is only a safety net.
 		const auto now = std::chrono::steady_clock::now();
 
-		if(!engineUser->wantsFrameRendered() && now - lastFrameRendered < maxFrameSkipDuration)
+		if(!engineUser->wantsFrameRendered() && now - lastFrameRendered < std::chrono::milliseconds(100))
 		{
 			// Nothing to show yet - sleep 1ms, just enough to stop the SDL_PollEvent busy-spin.
 			// Not framerateDelay(): it pads to a full frame every call, delaying the netpack
@@ -141,10 +141,20 @@ void GameEngine::fakeMouseMove()
 			continue;
 		}
 
+		// Give a busy network thread a chance to finish without piling up GUI lock requests.
+		// No game-state access or rendering until the lock is acquired.
+		std::unique_lock<std::mutex> frameLock(interfaceMutex,std::try_to_lock);
+		if(!frameLock.owns_lock())
+		{
+			++skipped;
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+			continue;
+		}
 		lastFrameRendered = now;
 		BestnetProfiler::begin();
 		const auto start = BestnetProfiler::Clock::now();
 		updateFrame();
+		frameLock.unlock();
 		const auto beforePresent = BestnetProfiler::Clock::now();
 		screenHandlerInstance->presentScreenTexture();
 		const auto done = BestnetProfiler::Clock::now();
@@ -168,7 +178,7 @@ void GameEngine::updateFrame()
 {
 	auto & profile = BestnetProfiler::frame;
 	auto start=BestnetProfiler::Clock::now();
-	std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+	// mainLoop owns interfaceMutex for the entire update, as before.
 	auto mark=[&](double & field){ auto now=BestnetProfiler::Clock::now(); field=BestnetProfiler::ms(now-start); start=now; };
 	mark(profile.lockMs);
 	// under the lock: netpacks load and re-cache the same assets from the network thread
