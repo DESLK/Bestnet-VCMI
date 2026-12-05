@@ -1083,10 +1083,25 @@ void ScreenHandler::presentScreenTexture()
 		GpuResources::get().processPendingTextureDestruction();
 	}
 
-	if(!presentHermite())
+	const uint64_t start = SDL_GetTicksNS();
+	const uint64_t frameInterval = bestnetLastPresentNs ? start - bestnetLastPresentNs : 0;
+	bestnetLastPresentNs = start;
+	const bool hermite = presentHermite();
+	if(!hermite)
 		composeFrame();
+	const uint64_t composed = SDL_GetTicksNS();
 	ENGINE->cursor().render();
 	SDL_RenderPresent(renderer);
+	const uint64_t finished = SDL_GetTicksNS();
+	// Rate-limited wall-clock diagnostics, not GPU timestamps.
+	if((frameInterval > 100000000ULL || finished-start > 100000000ULL) &&
+	   finished-bestnetLastLagLogNs > 1000000000ULL)
+	{
+		bestnetLastLagLogNs = finished;
+		logGlobal->warn("Bestnet frame stall: interval %.2f ms, compose %.2f ms, cursor/present %.2f ms, Hermite %s",
+			frameInterval/1000000.0, (composed-start)/1000000.0, (finished-composed)/1000000.0,
+			hermite ? "active" : "inactive");
+	}
 }
 
 bool ScreenHandler::presentHermite()

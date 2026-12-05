@@ -42,3 +42,7 @@ On this branch `video.bestnetVerok` stores integer-percent saturation, hue, mast
 ## CI optimization
 
 The bestnet/ci-cache branch validates Conan home caching (keyed by dependency inputs), ccache object reuse, explicit native parallel build and a separate lightweight math-check workflow. The full workflow still creates a DMG by default; manual workflow dispatch can skip packaging when available. GitHub cache access is branch-scoped; the first successful build on the final integration branch must populate the cache there. This is compiler-output reuse, not a persistent Ninja build directory. No speedup is guaranteed until warm-cache measurements. Existing runs on other branches are not cancelled.
+
+## BUILD 06 — Hermite diagnostics and geometry optimization
+
+The existing two-pass renderer now uses indexed quads (four vertices rather than six per stripe) and offsets the cached vertical mesh instead of changing the backbuffer viewport. This retains the quintic sample positions and avoids viewport-induced state changes. Rate-limited stall logging measures frame interval, composition and cursor/present wall-clock time when a frame exceeds 100 ms. These are not GPU timestamps. Native fragment shader integration is still outstanding; no claim that this fixes the reported lag until runtime A/B tests. Existing Classic fallback remains available.

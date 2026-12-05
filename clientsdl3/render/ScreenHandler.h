@@ -41,6 +41,8 @@ class ScreenHandler final : public IScreenHandler
 	SDL_Window * mainWindow = nullptr;
 	SDL_Texture * screenTexture = nullptr;
 	BestnetHermite::Pass bestnetHermite;
+	uint64_t bestnetLastPresentNs = 0;
+	uint64_t bestnetLastLagLogNs = 0;
 	bool presentHermite();
 
 	/// Render target every window draws into while the GPU path is active. Replaces
