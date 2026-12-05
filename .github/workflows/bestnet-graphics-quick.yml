@@ -1,0 +1,22 @@
+name: Bestnet Graphics quick math checks
+on:
+  push:
+    branches:
+      - 'bestnet/**'
+    paths:
+      - 'clientsdl3/render/Bestnet*'
+      - 'clientsdl3/render/Verok*'
+      - 'test/bestnet/**'
+      - 'config/schemas/settings.json'
+      - '.github/workflows/bestnet-graphics-quick.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  math:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          c++ -std=c++17 -O2 -Wall -Wextra -pedantic test/bestnet/GraphicsMath.cpp -o /tmp/graphics-math
+          /tmp/graphics-math

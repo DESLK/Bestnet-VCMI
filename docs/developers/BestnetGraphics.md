@@ -38,3 +38,7 @@ The MIT-derived VerokColorMath.h now includes both hue polynomials and per-chann
 ## Persistent Verok controls
 
 On this branch `video.bestnetVerok` stores integer-percent saturation, hue, master inputBlack/inputWhite/gamma/outputBlack/outputWhite, and the same five controls prefixed by red, green or blue (for example redGamma). Neutral values are 50 for saturation, hue and gamma, 0 for black, 100 for white. The experimental Verok preset defaults to saturation 58; all other controls are neutral. Restart for consistent rendering; the texture cache also tracks the quantized settings. No graphical panel or final-frame shader yet. Controls apply only to the verok profile and eligible texture uploads.
+
+## CI optimization
+
+The bestnet/ci-cache branch validates Conan home caching (keyed by dependency inputs), ccache object reuse, explicit native parallel build and a separate lightweight math-check workflow. The full workflow still creates a DMG by default; manual workflow dispatch can skip packaging when available. GitHub cache access is branch-scoped; the first successful build on the final integration branch must populate the cache there. This is compiler-output reuse, not a persistent Ninja build directory. No speedup is guaranteed until warm-cache measurements. Existing runs on other branches are not cancelled.
