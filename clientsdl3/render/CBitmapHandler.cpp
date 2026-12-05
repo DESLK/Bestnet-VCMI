@@ -8,6 +8,7 @@
  *
  */
 #include "StdInc.h"
+#include "../../client/gui/BestnetAssetTiming.h"
 #include "render/CBitmapHandler.h"
 
 #include "SDL_Extensions.h"
@@ -234,6 +235,7 @@ SDL_Surface * BitmapHandler::loadBitmapFromDir(const ImagePath & path)
 
 SDL_Surface * BitmapHandler::loadBitmap(const ImagePath & fname)
 {
+	BestnetAssetTiming::Scope timing("bitmap-load",fname.getOriginalName());
 	if(fname.empty())
 	{
 		logGlobal->warn("Call to loadBitmap with void fname!");

@@ -1112,8 +1112,14 @@ void ScreenHandler::presentScreenTexture()
 	}
 	const uint64_t composed = SDL_GetTicksNS();
 	ENGINE->cursor().render();
+	const uint64_t cursorDone=SDL_GetTicksNS();
 	SDL_RenderPresent(renderer);
 	const uint64_t finished = SDL_GetTicksNS();
+	if(BestnetProfiler::frame.active) {
+		BestnetProfiler::frame.composeMs=(composed-start)/1000000.0;
+		BestnetProfiler::frame.cursorMs=(cursorDone-composed)/1000000.0;
+		BestnetProfiler::frame.swapMs=(finished-cursorDone)/1000000.0;
+	}
 	// Rate-limited wall-clock diagnostics, not GPU timestamps.
 	if((frameInterval > 100000000ULL || finished-start > 100000000ULL) &&
 	   finished-bestnetLastLagLogNs > 1000000000ULL)

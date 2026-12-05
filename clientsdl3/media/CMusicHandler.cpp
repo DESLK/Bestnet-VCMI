@@ -8,6 +8,7 @@
  *
  */
 #include "StdInc.h"
+#include "../../client/gui/BestnetAssetTiming.h"
 #include "CMusicHandler.h"
 
 #include "../events/InputHandler.h"
@@ -262,6 +263,7 @@ MusicEntry::~MusicEntry()
 
 void MusicEntry::load(const AudioPath & musicURI)
 {
+	BestnetAssetTiming::Scope timing("music-load",musicURI.getOriginalName());
 	if(music)
 	{
 		logGlobal->trace("Del-ing music file %s", currentName.getOriginalName());
@@ -305,6 +307,7 @@ void MusicEntry::load(const AudioPath & musicURI)
 /// Starts the loaded track on the shared music track, optionally fading in and seeking
 bool MusicEntry::playTrack(int fadeInMs, int startPositionMs)
 {
+	BestnetAssetTiming::Scope timing("music-start",currentName.getOriginalName());
 	MIX_Track * track = owner->getMusicTrack();
 
 	if(track == nullptr || music == nullptr)

@@ -82,3 +82,7 @@ Report the actual submitted rendering path (Metal GPU, Metal FALLBACK, Verok CPU
 ## BUILD 16 — Metal runtime shader compilation hotfix
 
 BUILD 15 on Apple Silicon reported `Shader compilation failed: program_source:40:16: error: reference to 'level' is ambiguous`. Rename the MSL helper and both call sites to `bestnetApplyLevels` to avoid collision with Metal standard library identifiers. No changes to color math, presets, Hermite, or animation. Runtime shader validation remains necessary; successful C++ CI does not establish MSL runtime compilation success.
+
+## BUILD 17 — balanced color trial and resource timing
+
+Add opt-in HD Balanced preset (60% saturation, 51% master gamma) retaining prior presets and existing shader. This is a subjective trial, not measured matching to original HeroesGL. Split present CPU wall-clock into composition, cursor and SDL_RenderPresent (`compose`, `cursor`, `swap`). Add `BESTNET ASSET` slow-operation logs (>=15 ms) for bitmap load, sound load/decode and mixer start, music load/start on ordinary call paths, including outside main GUI frame. No instrumentation in real-time audio callbacks; no direct underrun measurement. No lock changes, no preloading or animation changes. Muted test and Classic/Hermite-off test still stuttered; diagnose before changing synchronization. Existing profile settings preserved.

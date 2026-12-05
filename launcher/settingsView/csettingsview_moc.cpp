@@ -674,6 +674,14 @@ static void showVerokGraphics(QWidget * parent)
     auto * reset = buttons->addButton(QObject::tr("Neutral colors"),QDialogButtonBox::ResetRole);
     auto * recommended = buttons->addButton(QObject::tr("Verok preset"),QDialogButtonBox::ResetRole);
     auto * hd = buttons->addButton(QObject::tr("HD Color (trial)"),QDialogButtonBox::ResetRole);
+    auto * balanced = buttons->addButton(QObject::tr("HD Balanced"),QDialogButtonBox::ResetRole);
+    QObject::connect(balanced,&QPushButton::clicked,&dialog,[=](){
+        const int metal=profile->findData("verok-metal");
+        profile->setCurrentIndex(metal>=0 ? metal : 2);
+        hermite->setChecked(true);
+        for(std::size_t k=0;k<values.size();++k) values[k]->setValue(defaults[k]);
+        values[0]->setValue(60); values[4]->setValue(51);
+    });
     QObject::connect(hd,&QPushButton::clicked,&dialog,[=](){
         if(profile->findData("verok-metal")>=0) profile->setCurrentIndex(profile->findData("verok-metal"));
         else profile->setCurrentIndex(2);

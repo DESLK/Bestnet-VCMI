@@ -8,6 +8,7 @@
  *
  */
 #include "StdInc.h"
+#include "../../client/gui/BestnetAssetTiming.h"
 #include "CSoundHandler.h"
 
 #include "GameEngine.h"
@@ -127,6 +128,7 @@ MIX_Audio * CSoundHandler::getSoundChunkCached(const AudioPath & sound)
 // Allocate an SDL chunk and cache it.
 CSoundHandler::MixChunkPtr CSoundHandler::getSoundChunk(const AudioPath & sound)
 {
+	BestnetAssetTiming::Scope timing("sound-load-decode",sound.getOriginalName());
 	try
 	{
 		auto data = CResourceHandler::get()->load(sound.addPrefix("SOUNDS/"))->readAll();
@@ -264,6 +266,7 @@ int CSoundHandler::playSoundImpl(const AudioPath & sound, int repeats, bool useC
 /// Assigns the chunk to a free track and starts it, emulating Mix_PlayChannel(-1, ...)
 int CSoundHandler::playChunk(MIX_Audio * chunk, int repeats)
 {
+	BestnetAssetTiming::Scope timing("sound-start","mixer track");
 	int channel = findFreeChannel();
 
 	if(channel == -1)
